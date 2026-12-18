@@ -1,1 +1,32 @@
+name: Supabase Daily Keep Alive
 
+on:
+  schedule:
+    # Runs every day at 09:00 UTC
+    - cron: '0 9 * * *'
+
+  # Allows manual testing
+  workflow_dispatch:
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Send daily request to Supabase
+        run: |
+          RESPONSE=$(curl -s -w "%{http_code}" \
+            -o response.json \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/keep_alive?select=id" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}")
+
+          echo "HTTP Status: $RESPONSE"
+          cat response.json
+
+          if [ "$RESPONSE" != "200" ]; then
+            echo "ERROR: Supabase request failed!"
+            exit 1
+          fi
+
+          echo "SUCCESS: Supabase database contacted!"
