@@ -1,7 +1,7 @@
 import { requireSupabase } from '../services/supabaseClient';
 
 const ACTIVE_ORGANIZATION_KEY = 'univision_auth_active_org';
-const AUTH_STORAGE_KEY = 'univision_auth_v1';
+const LEGACY_AUTH_KEY = 'univision_auth_v1';
 const DATA_SYNC_EVENT = 'organization_data_sync_status';
 const writeQueues = new Map<string, Promise<void>>();
 const syncFailures = new Map<string, Map<string, string>>();
@@ -18,49 +18,35 @@ export function setActiveOrganizationId(organizationId: string): void {
   sessionStorage.setItem(ACTIVE_ORGANIZATION_KEY, organizationId);
 }
 
-export function getOrganizationStorageKey(key: string, organizationId = getActiveOrganizationId()): string {
-  return organizationId ? `org_${organizationId}_${key}` : key;
+/**
+ * Removes obsolete browser-side accounts, organization scopes and cached portal
+ * records from earlier versions of the app. Server-side organization_data is the
+ * authoritative source; nothing is re-imported from old local accounts.
+ */
+export function purgeLegacyLocalAccounts(): void {
+  try {
+    const staleKeys: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key) continue;
+      if (
+        key === LEGACY_AUTH_KEY ||
+        /^org_[^_]+_univision_/i.test(key) ||
+        (key.startsWith('univision_') && !key.startsWith('univision_auth_')) ||
+        key.startsWith('saq_last_activity_v1_')
+      ) {
+        staleKeys.push(key);
+      }
+    }
+    staleKeys.forEach((key) => localStorage.removeItem(key));
+    sessionStorage.removeItem(ACTIVE_ORGANIZATION_KEY);
+  } catch (error) {
+    console.warn('Unable to clear obsolete local account data.', error);
+  }
 }
 
-export function migrateLegacyOrganizationData(organizationId: string): void {
-  let oldUnivisionOrganizationId: string | null = null;
-  try {
-    const rawAuth = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (rawAuth) {
-      const localAuth = JSON.parse(rawAuth) as {
-        organizations?: Array<{ id?: string; name?: string }>;
-      };
-      oldUnivisionOrganizationId =
-        localAuth.organizations?.find((organization) =>
-          organization.name?.toLowerCase().includes('univision')
-        )?.id || null;
-    }
-  } catch (error) {
-    console.warn('Unable to inspect browser account metadata during Univision data migration.', error);
-  }
-
-  const keysToMigrate: string[] = [];
-  for (let index = 0; index < localStorage.length; index += 1) {
-    const key = localStorage.key(index);
-    if (
-      (key?.startsWith('univision_') && !key.startsWith('univision_auth_')) ||
-      (oldUnivisionOrganizationId &&
-        key?.startsWith(`org_${oldUnivisionOrganizationId}_univision_`))
-    ) {
-      keysToMigrate.push(key);
-    }
-  }
-
-  keysToMigrate.forEach((key) => {
-    const legacyKey = oldUnivisionOrganizationId
-      ? key.replace(`org_${oldUnivisionOrganizationId}_`, '')
-      : key;
-    const scopedKey = getOrganizationStorageKey(legacyKey, organizationId);
-    if (localStorage.getItem(scopedKey) === null) {
-      const value = localStorage.getItem(key);
-      if (value !== null) localStorage.setItem(scopedKey, value);
-    }
-  });
+export function getOrganizationStorageKey(key: string, organizationId = getActiveOrganizationId()): string {
+  return organizationId ? `org_${organizationId}_${key}` : key;
 }
 
 function dispatchSyncStatus(
@@ -75,12 +61,8 @@ function dispatchSyncStatus(
   );
 }
 
-export async function hydrateOrganizationStorage(
-  organizationId: string,
-  importLegacyUnivisionData = false
-): Promise<void> {
+export async function hydrateOrganizationStorage(organizationId: string): Promise<void> {
   setActiveOrganizationId(organizationId);
-  if (importLegacyUnivisionData) migrateLegacyOrganizationData(organizationId);
 
   const client = requireSupabase();
   const { data: rows, error } = await client
@@ -90,32 +72,6 @@ export async function hydrateOrganizationStorage(
   if (error) throw new Error(`Unable to load organization data: ${error.message}`);
 
   const remoteValues = new Map((rows || []).map((row) => [row.storage_key, row.value]));
-  if (importLegacyUnivisionData) {
-    const prefix = `org_${organizationId}_`;
-    const localEntries: Array<{ key: string; value: string }> = [];
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (!key?.startsWith(prefix)) continue;
-      const storageKey = key.slice(prefix.length);
-      if (!storageKey.startsWith('univision_')) continue;
-      const value = localStorage.getItem(key);
-      if (value !== null && !remoteValues.has(storageKey)) localEntries.push({ key: storageKey, value });
-    }
-
-    if (localEntries.length > 0) {
-      const { error: importError } = await client.from('organization_data').upsert(
-        localEntries.map((entry) => ({
-          organization_id: organizationId,
-          storage_key: entry.key,
-          value: entry.value,
-        })),
-        { onConflict: 'organization_id,storage_key', ignoreDuplicates: true }
-      );
-      if (importError) throw new Error(`Unable to import existing Univision data: ${importError.message}`);
-      localEntries.forEach((entry) => remoteValues.set(entry.key, entry.value));
-    }
-  }
-
   const prefix = `org_${organizationId}_`;
   const cachedKeys: string[] = [];
   for (let index = 0; index < localStorage.length; index += 1) {

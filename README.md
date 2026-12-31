@@ -9,16 +9,38 @@ Authentication and organization data use Supabase Auth and PostgreSQL. The first
 
 The app can still be hosted as static files (including GitHub Pages) because authentication and persistence run on Supabase. Supabase Free has service quotas and may pause inactive projects; check the current Supabase plan and terms before relying on it for business-critical data. Free hosting is not a guarantee of unlimited or permanent availability.
 
+### Delete all existing organizations and accounts (clean reset)
+
+For an existing deployment that has stale/test organizations or accounts blocking signup, run
+`supabase/migrations/20261231000000_reset_organizations_and_accounts.sql` **once** in the Supabase SQL Editor.
+
+This permanently deletes:
+- every row in `auth.users` (all accounts, including unconfirmed signups), `profiles`, `memberships`, `organizations`, and `organization_data`
+- all pending PKCE flow states, one-time verification tokens, password-reset tokens, sessions, and refresh tokens
+
+It also reinstalls the hardened account triggers and the `bootstrap_current_account` function. After the reset, the **first verified signup** creates a fresh Univision organization and becomes its admin. The app automatically purges obsolete browser-side accounts, organization scopes, and cached portal records on load, so old local data cannot be re-imported. **Export any invoices you need to keep before running the reset.**
+
 ### Configure Supabase
 
 1. Create a Supabase project on its Free plan.
-2. In the project's SQL Editor, run `supabase/migrations/20261103000000_multi_organization_server.sql`.
-3. In **Authentication → URL Configuration**, add the deployed app URL and local development URL to the allowed redirect URLs. Configure email confirmation to match your signup policy.
-4. Copy the project URL and anon/publishable key into `.env.local` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`). For GitHub Actions, add the same names as repository Actions secrets and pass them to the build step.
+2. In the project's SQL Editor, run `supabase/migrations/20261103000000_multi_organization_server.sql` (and, on an existing project you want to wipe, `supabase/migrations/20261231000000_reset_organizations_and_accounts.sql`).
+3. In **Authentication → URL Configuration**:
+   - Set **Site URL** to the deployed app URL (for example `https://ojudee.github.io/multi-invoice/`).
+   - Add the deployed app URL, `https://ojudee.github.io/multi-invoice/**`, and `http://localhost:3000/**` to **Redirect URLs**. Email verification and password-reset links return to the app URL; a mismatched redirect URL is the most common cause of broken email verification.
+   - Configure **Authentication → Providers → Email**: enable **Confirm email** to require verification, or disable it to let the first signup in immediately. Either mode works with the first-admin trigger.
+   - If confirmation emails are not arriving, check **Authentication → Emails → Send Rate Limits / Logs** and spam folders.
+4. Copy the project URL and anon/publishable key into `.env.local` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`). Optionally set `VITE_AUTH_REDIRECT_URL` to override the verification return URL. For GitHub Actions, add the same names as repository Actions secrets and pass them to the build step.
 5. Never put a Supabase service-role key in the frontend or expose it in GitHub Pages build settings. The browser only needs the anon/publishable key; PostgreSQL row-level security enforces organization access.
-6. Deploy the app and use **Sign up**. The first account is the Univision admin. Other users sign up with their own email, then an organization admin adds the registered email from **Manage organization**. Members can switch organizations only after they have been added to them.
+6. Deploy the app and use **Sign up**. The first verified account is the Univision admin. Other users sign up with their own email, verify it, then an organization admin adds the registered email from **Manage organization**. Members can switch organizations only after they have been added to them.
 
-Existing Univision data in this browser is imported into the server-backed Univision organization the first time its admin signs in. Keep a separate backup before migrating important invoice records. This migration imports available browser-cached portal data only; it does not migrate browser-local accounts or passwords.
+### Account and email verification recovery
+
+- **"Email not confirmed"** on sign in → use **Resend verification email** on the sign-in screen (or sign up again if you never received a link).
+- **Expired or already used verification link** → the app shows a clear message and a **Resend verification email** button.
+- **"User already registered"** → sign in, or resend the verification email if the account was never confirmed.
+- **Forgot password** → use **Forgot password?** on the sign-in screen; the reset link opens the app with a **Set a new password** form.
+- Both PKCE (`?code=...`) and token-hash (`?token_hash=...&type=signup`) confirmation links are supported.
+- If a member was just added to an organization while already signed in, use **Refresh access** on the waiting screen instead of signing out and back in.
 
 ### Install on desktop, phone, or tablet
 

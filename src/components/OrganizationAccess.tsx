@@ -1,5 +1,5 @@
-import { FormEvent, useState } from 'react';
-import { Building2, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { FormEvent, useEffect, useState } from 'react';
+import { Building2, Eye, EyeOff, KeyRound, MailCheck, RefreshCw, ShieldCheck } from 'lucide-react';
 import {
   AuthData,
   OrganizationAccount,
@@ -8,8 +8,12 @@ import {
   addOrganization,
   addOrganizationMember,
   authenticate,
-  registerFirstAdmin,
+  registerAccount,
+  resendEmailConfirmation,
+  requestPasswordReset,
+  updateAccountPassword,
 } from '../services/organizationAuth';
+import { AuthIssue, toAuthError } from '../services/authErrors';
 import { DEFAULT_COMPANY } from '../data/constants';
 import { CompanyInfo } from '../types';
 import { isSupabaseConfigured } from '../services/supabaseClient';
@@ -17,52 +21,131 @@ import { InstallAppButton } from './InstallAppButton';
 
 const fieldClass = 'min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-base text-white outline-none focus:border-amber-400';
 const buttonClass = 'min-h-11 rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-50';
+const secondaryButtonClass = 'min-h-11 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-semibold text-amber-300 hover:bg-slate-700 disabled:opacity-50';
+
+type AccessMode = 'signup' | 'signin' | 'resend' | 'reset' | 'update_password';
 
 interface AccessProps {
   onAuthenticated: (workspace: WorkspaceData) => void;
   initialError?: string;
+  initialNotice?: string;
+  initialIssue?: AuthIssue | null;
+  initialEmail?: string;
   authenticatedWithoutOrganization?: boolean;
+  accountEmail?: string;
   onLogout?: () => void;
+  onRefreshAccess?: () => Promise<void>;
+  recoveryMode?: boolean;
+  onRecoveryComplete?: () => void;
 }
 
 export function OrganizationAccess({
   onAuthenticated,
   initialError = '',
+  initialNotice = '',
+  initialIssue = null,
+  initialEmail = '',
   authenticatedWithoutOrganization = false,
+  accountEmail = '',
   onLogout,
+  onRefreshAccess,
+  recoveryMode = false,
+  onRecoveryComplete,
 }: AccessProps) {
-  const [isRegistering, setIsRegistering] = useState(true);
+  const [mode, setMode] = useState<AccessMode>(recoveryMode ? 'update_password' : 'signup');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState(initialError);
-  const [notice, setNotice] = useState('');
+  const [issue, setIssue] = useState<AuthIssue | null>(initialIssue);
+  const [notice, setNotice] = useState(initialNotice);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (initialError) {
+      setError(initialError);
+    }
+  }, [initialError]);
+
+  useEffect(() => {
+    if (initialNotice) setNotice(initialNotice);
+    if (initialIssue) setIssue(initialIssue);
+    if (initialEmail) setEmail(initialEmail);
+  }, [initialNotice, initialIssue, initialEmail]);
+
+  useEffect(() => {
+    if (recoveryMode) {
+      setMode('update_password');
+      setError('');
+      setNotice('Choose a new password for your account, then sign in with it.');
+    }
+  }, [recoveryMode]);
+
+  const clearMessages = () => {
+    setError('');
+    setNotice('');
+    setIssue(null);
+  };
+
+  const switchMode = (next: AccessMode) => {
+    setMode(next);
+    setPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    clearMessages();
+  };
+
+  const handleFailure = (reason: unknown) => {
+    const authError = toAuthError(reason);
+    setError(authError.message);
+    setIssue(authError.issue);
+    if (authError.issue === 'email_already_confirmed' || authError.issue === 'invalid_credentials') {
+      setMode('signin');
+    }
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setError('');
-    setNotice('');
+    clearMessages();
     setBusy(true);
     try {
-      if (isRegistering) {
-        const result = await registerFirstAdmin(name, email, password);
+      if (mode === 'signup') {
+        const result = await registerAccount(name, email, password);
         if (result.workspace) {
           onAuthenticated(result.workspace);
         } else {
-          setNotice(
-            result.confirmationRequired
-              ? 'Check your email to confirm your account, then sign in.'
-              : 'Account created. Sign in once your account is ready.'
-          );
+          setNotice(`Check your inbox (and spam folder) for a confirmation link sent to ${email.trim().toLowerCase()}. After confirming, sign in below.`);
+          setMode('signin');
+          setPassword('');
         }
-      } else {
+      } else if (mode === 'signin') {
         const workspace = await authenticate(email, password);
         onAuthenticated(workspace);
+      } else if (mode === 'resend') {
+        await resendEmailConfirmation(email);
+        setNotice(`A fresh confirmation link was sent to ${email.trim().toLowerCase()}. Open it to verify your account, then sign in.`);
+        setMode('signin');
+        setPassword('');
+      } else if (mode === 'reset') {
+        await requestPasswordReset(email);
+        setNotice(`Password reset instructions were sent to ${email.trim().toLowerCase()}. Follow the link in the email to choose a new password.`);
+        setMode('signin');
+      } else if (mode === 'update_password') {
+        if (newPassword !== confirmPassword) {
+          throw new Error('The two passwords do not match.');
+        }
+        await updateAccountPassword(newPassword);
+        setNewPassword('');
+        setConfirmPassword('');
+        onRecoveryComplete?.();
+        setNotice('Your password has been updated.');
+        setMode('signin');
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to continue.');
+      handleFailure(reason);
     } finally {
       setBusy(false);
     }
@@ -74,16 +157,57 @@ export function OrganizationAccess({
         <section className="w-full max-w-md space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center shadow-2xl">
           <Building2 className="mx-auto h-9 w-9 text-amber-300" />
           <h1 className="text-xl font-extrabold text-white">Waiting for organization access</h1>
-          <p className="text-sm leading-relaxed text-slate-300">Your account is registered, but it is not a member of an organization yet. Ask an organization administrator to add this email address, then sign in again.</p>
+          <p className="text-sm leading-relaxed text-slate-300">
+            Your account is registered, but it is not a member of an organization yet. Ask an organization administrator to add{' '}
+            <strong className="text-white">{accountEmail || 'your email address'}</strong>, then refresh this page.
+          </p>
           {initialError && <p role="alert" className="text-sm text-rose-200">{initialError}</p>}
-          <div className="flex items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <InstallAppButton />
-            <button type="button" className={buttonClass} onClick={onLogout}>Sign out</button>
+            {onRefreshAccess && (
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setError('');
+                  try {
+                    await onRefreshAccess();
+                  } catch (reason) {
+                    handleFailure(reason);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <span className="inline-flex items-center gap-1.5"><RefreshCw className="h-4 w-4" />Refresh access</span>
+              </button>
+            )}
+            <button type="button" className={secondaryButtonClass} onClick={onLogout}>Sign out</button>
           </div>
         </section>
       </main>
     );
   }
+
+  const showResendAction =
+    issue === 'email_not_confirmed' ||
+    issue === 'verification_expired' ||
+    issue === 'email_already_exists' ||
+    mode === 'resend';
+  const heading =
+    mode === 'signup' ? 'Create account'
+      : mode === 'signin' ? 'Sign in'
+        : mode === 'resend' ? 'Verify your email'
+          : mode === 'reset' ? 'Reset password'
+            : 'Set a new password';
+  const submitLabel =
+    mode === 'signup' ? 'Sign up'
+      : mode === 'signin' ? 'Sign in'
+        : mode === 'resend' ? 'Send confirmation link'
+          : mode === 'reset' ? 'Send reset link'
+            : 'Update password';
 
   return (
     <main className="flex min-h-screen min-h-[100dvh] items-center justify-center bg-slate-950 px-4 py-10 text-slate-100">
@@ -93,7 +217,7 @@ export function OrganizationAccess({
             <div className="rounded-xl bg-amber-400/10 p-3 text-amber-300"><Building2 className="h-6 w-6" /></div>
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">SAQ Multi-Invoice</p>
-              <h1 className="mt-1 text-xl font-extrabold text-white">{isRegistering ? 'Create account' : 'Sign in'}</h1>
+              <h1 className="mt-1 text-xl font-extrabold text-white">{heading}</h1>
             </div>
           </div>
           <InstallAppButton compact />
@@ -106,54 +230,138 @@ export function OrganizationAccess({
         ) : (
           <>
             <form className="space-y-4" onSubmit={submit}>
-              {isRegistering && (
+              {mode === 'signup' && (
                 <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
                   Your name
                   <input className={fieldClass} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required />
                 </label>
               )}
-              <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
-                Email
-                <input className={fieldClass} type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
-              </label>
-              <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
-                Password
-                <span className="relative block">
+              {mode !== 'update_password' && (
+                <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
+                  Email
                   <input
-                    className={`${fieldClass} pr-12`}
-                    type={passwordVisible ? 'text' : 'password'}
-                    autoComplete={isRegistering ? 'new-password' : 'current-password'}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    minLength={10}
+                    className={fieldClass}
+                    type="email"
+                    autoComplete="username"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
                     required
                   />
+                </label>
+              )}
+              {(mode === 'signup' || mode === 'signin') && (
+                <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
+                  Password
+                  <span className="relative block">
+                    <input
+                      className={`${fieldClass} pr-12`}
+                      type={passwordVisible ? 'text' : 'password'}
+                      autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      minLength={mode === 'signup' ? 10 : undefined}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 hover:text-white"
+                      onClick={() => setPasswordVisible((visible) => !visible)}
+                      aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+                      aria-pressed={passwordVisible}
+                    >
+                      {passwordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </span>
+                  {mode === 'signup' && <span className="block text-[11px] text-slate-400">At least 10 characters.</span>}
+                </label>
+              )}
+              {mode === 'update_password' && (
+                <>
+                  <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
+                    New password (at least 10 characters)
+                    <input
+                      className={fieldClass}
+                      type={passwordVisible ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      minLength={10}
+                      value={newPassword}
+                      onChange={(event) => setNewPassword(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
+                    Confirm new password
+                    <input
+                      className={fieldClass}
+                      type={passwordVisible ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      minLength={10}
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      required
+                    />
+                  </label>
                   <button
                     type="button"
-                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 hover:text-white"
+                    className="text-xs font-semibold text-amber-300 hover:text-amber-200"
                     onClick={() => setPasswordVisible((visible) => !visible)}
-                    aria-label={passwordVisible ? 'Hide password' : 'Show password'}
-                    aria-pressed={passwordVisible}
                   >
-                    {passwordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {passwordVisible ? 'Hide passwords' : 'Show passwords'}
                   </button>
-                </span>
-                {isRegistering && <span className="block text-[11px] text-slate-400">At least 10 characters.</span>}
-              </label>
+                </>
+              )}
               {error && <p role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
               {notice && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm leading-relaxed text-emerald-100">{notice}</p>}
               <button className={`${buttonClass} w-full`} disabled={busy}>
-                {busy ? 'Please wait…' : isRegistering ? 'Sign up' : 'Sign in'}
+                {busy ? 'Please wait…' : submitLabel}
               </button>
             </form>
-            <button
-              type="button"
-              className="mt-4 min-h-11 w-full text-center text-sm font-semibold text-amber-300 hover:text-amber-200"
-              onClick={() => { setIsRegistering((current) => !current); setError(''); setNotice(''); }}
-            >
-              {isRegistering ? 'Already have an account? Sign in' : 'Need an account? Sign up'}
-            </button>
-            {initialError && !error && <p role="alert" className="mt-4 text-sm text-rose-200">{initialError}</p>}
+
+            {showResendAction && mode !== 'resend' && (
+              <button
+                type="button"
+                className={`${secondaryButtonClass} mt-3 w-full inline-flex items-center justify-center gap-2`}
+                onClick={() => switchMode('resend')}
+              >
+                <MailCheck className="h-4 w-4" />
+                Resend verification email
+              </button>
+            )}
+
+            {mode === 'signin' && (
+              <div className="mt-3 flex items-center justify-between gap-2 text-sm">
+                <button
+                  type="button"
+                  className="min-h-11 font-semibold text-amber-300 hover:text-amber-200"
+                  onClick={() => switchMode('reset')}
+                >
+                  <span className="inline-flex items-center gap-1.5"><KeyRound className="h-3.5 w-3.5" />Forgot password?</span>
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 font-semibold text-amber-300 hover:text-amber-200"
+                  onClick={() => switchMode('signup')}
+                >
+                  Need an account? Sign up
+                </button>
+              </div>
+            )}
+
+            {(mode === 'signup' || mode === 'resend' || mode === 'reset' || mode === 'update_password') && (
+              <button
+                type="button"
+                className="mt-3 min-h-11 w-full text-center text-sm font-semibold text-amber-300 hover:text-amber-200"
+                onClick={() => switchMode('signin')}
+              >
+                Already have an account? Sign in
+              </button>
+            )}
+
+            {mode === 'signup' && (
+              <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-400">
+                The first verified account becomes the Univision administrator. Additional accounts are added to an organization by its admin after signup.
+              </p>
+            )}
           </>
         )}
       </section>
@@ -240,7 +448,7 @@ export function OrganizationManager({ data, account, organization, onClose, onDa
           </form>
           <form onSubmit={(event) => submit(event, 'member')} className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
             <h3 className="font-bold text-white">Add organization member</h3>
-            <p className="text-xs text-slate-400">The person must sign up first. Enter the same email address used for their account.</p>
+            <p className="text-xs text-slate-400">The person must sign up and verify their email first. Enter the same email address used for their account.</p>
             <input className={fieldClass} type="email" placeholder="Registered account email" value={memberEmail} onChange={(event) => setMemberEmail(event.target.value)} required />
             <button className={buttonClass} disabled={busy}>Add member</button>
           </form>

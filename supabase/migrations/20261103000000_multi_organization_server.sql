@@ -1,9 +1,12 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
-  email text not null unique,
+  email text unique,
   full_name text not null default '',
   created_at timestamptz not null default now()
 );
+
+-- Email may be absent (e.g. phone-only accounts); NULL is allowed and unique.
+alter table public.profiles alter column email drop not null;
 
 create table if not exists public.organizations (
   id uuid primary key default gen_random_uuid(),
@@ -66,6 +69,7 @@ as $$
   );
 $$;
 
+drop policy if exists "Profiles are visible to self and organization admins" on public.profiles;
 create policy "Profiles are visible to self and organization admins"
 on public.profiles for select to authenticated
 using (
@@ -81,27 +85,39 @@ using (
   )
 );
 
+drop policy if exists "Profiles can be updated by self" on public.profiles;
+create policy "Profiles can be updated by self"
+on public.profiles for update to authenticated
+using (id = (select auth.uid()))
+with check (id = (select auth.uid()));
+
+drop policy if exists "Organizations are visible to members" on public.organizations;
 create policy "Organizations are visible to members"
 on public.organizations for select to authenticated
 using (public.is_organization_member(id));
 
+drop policy if exists "Memberships are visible to organization members" on public.memberships;
 create policy "Memberships are visible to organization members"
 on public.memberships for select to authenticated
 using (public.is_organization_member(organization_id));
 
+drop policy if exists "Organization data is visible to members" on public.organization_data;
 create policy "Organization data is visible to members"
 on public.organization_data for select to authenticated
 using (public.is_organization_member(organization_id));
 
+drop policy if exists "Organization data can be written by members" on public.organization_data;
 create policy "Organization data can be written by members"
 on public.organization_data for insert to authenticated
 with check (public.is_organization_member(organization_id));
 
+drop policy if exists "Organization data can be updated by members" on public.organization_data;
 create policy "Organization data can be updated by members"
 on public.organization_data for update to authenticated
 using (public.is_organization_member(organization_id))
 with check (public.is_organization_member(organization_id));
 
+drop policy if exists "Organization data can be deleted by members" on public.organization_data;
 create policy "Organization data can be deleted by members"
 on public.organization_data for delete to authenticated
 using (public.is_organization_member(organization_id));
@@ -162,9 +178,12 @@ begin
   insert into public.profiles (id, email, full_name)
   values (
     new.id,
-    lower(coalesce(new.email, '')),
-    coalesce(new.raw_user_meta_data ->> 'full_name', '')
-  );
+    nullif(lower(coalesce(new.email, '')), ''),
+    coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), split_part(coalesce(new.email, ''), '@', 1), 'Account')
+  )
+  on conflict (id) do update
+    set email = excluded.email,
+        full_name = case when public.profiles.full_name = '' then excluded.full_name else public.profiles.full_name end;
 
   if new.email_confirmed_at is not null then
     perform public.assign_first_univision_admin(new.id);
@@ -181,11 +200,52 @@ security definer
 set search_path = ''
 as $$
 begin
+  update public.profiles
+     set email = nullif(lower(coalesce(new.email, '')), '')
+   where id = new.id;
+
   if old.email_confirmed_at is null and new.email_confirmed_at is not null then
     perform public.assign_first_univision_admin(new.id);
   end if;
 
   return new;
+end;
+$$;
+
+-- Self-healing bootstrap for a signed-in user whose profile or first-admin
+-- membership was never created (for example, if an account existed before the
+-- migration was applied). Never grants access to an existing organization.
+create or replace function public.bootstrap_current_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller_id uuid := (select auth.uid());
+  caller_email text;
+  caller_name text;
+begin
+  if caller_id is null then
+    raise exception 'Sign in is required.';
+  end if;
+
+  select lower(coalesce(email, '')), coalesce(nullif(trim(raw_user_meta_data ->> 'full_name'), ''), split_part(coalesce(email, ''), '@', 1), 'Account')
+    into caller_email, caller_name
+    from auth.users
+   where id = caller_id;
+
+  if caller_email is null and caller_name is null then
+    raise exception 'Account not found. Sign up again.';
+  end if;
+
+  insert into public.profiles (id, email, full_name)
+  values (caller_id, nullif(caller_email, ''), caller_name)
+  on conflict (id) do update
+    set email = excluded.email,
+        full_name = case when public.profiles.full_name = '' then excluded.full_name else public.profiles.full_name end;
+
+  perform public.assign_first_univision_admin(caller_id);
 end;
 $$;
 
@@ -196,7 +256,7 @@ for each row execute function public.handle_new_server_account();
 
 drop trigger if exists on_auth_user_confirmed_server_account on auth.users;
 create trigger on_auth_user_confirmed_server_account
-after update of email_confirmed_at on auth.users
+after update of email, email_confirmed_at on auth.users
 for each row execute function public.handle_server_account_confirmation();
 
 create or replace function public.create_organization(
@@ -251,13 +311,16 @@ begin
   if not public.is_organization_admin(p_organization_id) then
     raise exception 'Only an administrator of this organization can add members.';
   end if;
+  if nullif(trim(coalesce(p_email, '')), '') is null then
+    raise exception 'Enter an email address.';
+  end if;
 
   select p.*
     into target_profile
     from public.profiles p
     where p.email = lower(trim(p_email));
   if target_profile.id is null then
-    raise exception 'No registered account was found for that email. Ask the person to sign up first.';
+    raise exception 'No registered account was found for that email. Ask the person to sign up and verify their email first.';
   end if;
 
   insert into public.memberships (organization_id, user_id, role)
@@ -278,14 +341,16 @@ revoke all on function public.is_organization_admin(uuid) from public;
 revoke all on function public.assign_first_univision_admin(uuid) from public;
 revoke all on function public.handle_new_server_account() from public;
 revoke all on function public.handle_server_account_confirmation() from public;
+revoke all on function public.bootstrap_current_account() from public;
 revoke all on function public.create_organization(uuid, text, jsonb) from public;
 revoke all on function public.add_organization_member(uuid, text) from public;
 grant execute on function public.is_organization_member(uuid) to authenticated;
 grant execute on function public.is_organization_admin(uuid) to authenticated;
+grant execute on function public.bootstrap_current_account() to authenticated;
 grant execute on function public.create_organization(uuid, text, jsonb) to authenticated;
 grant execute on function public.add_organization_member(uuid, text) to authenticated;
 
-grant select on public.profiles to authenticated;
+grant select, update on public.profiles to authenticated;
 grant select on public.organizations to authenticated;
 grant select on public.memberships to authenticated;
 grant select, insert, update, delete on public.organization_data to authenticated;
