@@ -84,10 +84,17 @@ import {
   loadCurrentWorkspace,
   loadOrganizationAdminData,
   signOut,
+  verifyEmailOtp,
 } from './services/organizationAuth';
+import { AuthActionError, AuthIssue } from './services/authErrors';
+import { authCallbackState } from './services/authUrlState';
 import { OrganizationAccess, OrganizationManager } from './components/OrganizationAccess';
 import { InstallAppButton } from './components/InstallAppButton';
-import { getActiveOrganizationId, hydrateOrganizationStorage, setActiveOrganizationId } from './utils/organizationStorage';
+import {
+  getActiveOrganizationId,
+  hydrateOrganizationStorage,
+  setActiveOrganizationId,
+} from './utils/organizationStorage';
 import { isSupabaseConfigured, requireSupabase } from './services/supabaseClient';
 import { resetIdleActivity, useIdleSignOut } from './hooks/useIdleSignOut';
 
@@ -1776,6 +1783,12 @@ export default function App() {
   const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [accessError, setAccessError] = useState(authCallbackState.message);
+  const [accessIssue, setAccessIssue] = useState<AuthIssue | null>(authCallbackState.issue);
+  const [accessNotice, setAccessNotice] = useState(
+    authCallbackState.verified ? 'Your email has been verified. Sign in to continue.' : ''
+  );
+  const [recoveryMode, setRecoveryMode] = useState(authCallbackState.recovery);
   const [activeOrganizationId, setActiveOrganizationIdState] = useState<string | null>(() => getActiveOrganizationId());
   const [organizationDataOrganizationId, setOrganizationDataOrganizationId] = useState<string | null>(null);
   const [organizationDataError, setOrganizationDataError] = useState('');
@@ -1790,31 +1803,76 @@ export default function App() {
     }
 
     let active = true;
+    const client = requireSupabase();
+    const startingOrganizationId = activeOrganizationId;
+
     const refreshWorkspace = async () => {
       try {
         const nextWorkspace = await loadCurrentWorkspace();
         if (!active) return;
         setWorkspace(nextWorkspace);
-        const stillAvailable = nextWorkspace?.organizations.some((org) => org.id === activeOrganizationId);
-        const nextId = stillAvailable ? activeOrganizationId : nextWorkspace?.organizations[0]?.id || null;
-        setActiveOrganizationIdState(nextId);
-        if (nextId) setActiveOrganizationId(nextId);
+        if (nextWorkspace) {
+          const stillAvailable = nextWorkspace.organizations.some((org) => org.id === startingOrganizationId);
+          const nextId = stillAvailable ? startingOrganizationId : nextWorkspace.organizations[0]?.id || null;
+          setActiveOrganizationIdState(nextId);
+          if (nextId) setActiveOrganizationId(nextId);
+        } else {
+          setActiveOrganizationIdState(null);
+          setOrganizationDataOrganizationId(null);
+          setManagerOpen(false);
+        }
         setAuthError('');
       } catch (error) {
-        if (active) setAuthError(error instanceof Error ? error.message : 'Unable to load your server account.');
+        if (!active) return;
+        const message = error instanceof Error ? error.message : 'Unable to load your server account.';
+        const { data } = await client.auth.getSession().catch(() => ({ data: { session: null } }));
+        if (!data.session) {
+          setWorkspace(null);
+          setAccessError(message);
+          setAccessIssue(error instanceof AuthActionError ? error.issue : null);
+          setAuthError('');
+        } else {
+          setAuthError(message);
+        }
       } finally {
         if (active) setAuthReady(true);
       }
     };
 
-    void refreshWorkspace();
-    const { data: { subscription } } = requireSupabase().auth.onAuthStateChange((_event, session) => {
+    const initialize = async () => {
+      if (authCallbackState.tokenHash && authCallbackState.otpType) {
+        try {
+          await verifyEmailOtp(authCallbackState.tokenHash, authCallbackState.otpType);
+          if (active) {
+            setAccessNotice('Your email has been verified. Sign in to continue.');
+            setAccessError('');
+            setAccessIssue(null);
+          }
+        } catch (error) {
+          if (active) {
+            setAccessError(error instanceof Error ? error.message : 'Unable to verify your email link.');
+            setAccessIssue(error instanceof AuthActionError ? error.issue : null);
+          }
+        }
+      }
+      if (active) await refreshWorkspace();
+    };
+
+    void initialize();
+
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        return;
+      }
       if (!session) {
         setWorkspace(null);
         setActiveOrganizationIdState(null);
         setOrganizationDataOrganizationId(null);
         setManagerOpen(false);
-      } else {
+        return;
+      }
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
         window.setTimeout(() => { void refreshWorkspace(); }, 0);
       }
     });
@@ -1841,10 +1899,7 @@ export default function App() {
     let active = true;
     setOrganizationDataOrganizationId(null);
     setOrganizationDataError('');
-    void hydrateOrganizationStorage(
-      organization.id,
-      organization.name === 'Univision Design and Construction Ltd.' && activeMembership.role === 'admin'
-    ).then(() => {
+    void hydrateOrganizationStorage(organization.id).then(() => {
       if (active) setOrganizationDataOrganizationId(organization.id);
     }).catch((error: unknown) => {
       if (active) setOrganizationDataError(error instanceof Error ? error.message : 'Unable to load organization data.');
@@ -1883,6 +1938,11 @@ export default function App() {
   const authenticated = (nextWorkspace: WorkspaceData) => {
     resetIdleActivity(nextWorkspace.account.id);
     setWorkspace(nextWorkspace);
+    setAccessError('');
+    setAccessNotice('');
+    setAccessIssue(null);
+    setRecoveryMode(false);
+    setAuthError('');
     const nextId = nextWorkspace.organizations[0]?.id || null;
     setActiveOrganizationIdState(nextId);
     if (nextId) setActiveOrganizationId(nextId);
@@ -1891,13 +1951,28 @@ export default function App() {
   const logout = async () => {
     try {
       await signOut();
+      setAccessError('');
+      setAccessNotice('');
+      setAccessIssue(null);
+      setAuthError('');
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Unable to sign out.');
     }
   };
 
+  const refreshAccess = async () => {
+    const nextWorkspace = await loadCurrentWorkspace();
+    setWorkspace(nextWorkspace);
+    if (nextWorkspace) {
+      const nextId = nextWorkspace.organizations[0]?.id || null;
+      setActiveOrganizationIdState(nextId);
+      if (nextId) setActiveOrganizationId(nextId);
+    }
+    setAuthError('');
+  };
+
   const handleIdleTimeout = async () => {
-    setAuthError('You were signed out after 30 minutes without activity. Sign in again to continue.');
+    setAccessNotice('You were signed out after 30 minutes without activity. Sign in again to continue.');
     try {
       await signOut();
     } catch (error) {
@@ -1916,8 +1991,18 @@ export default function App() {
     );
   }
 
-  if (!isSupabaseConfigured || !account) {
-    return <OrganizationAccess onAuthenticated={authenticated} initialError={authError} />;
+  if (!isSupabaseConfigured || !account || recoveryMode) {
+    return (
+      <OrganizationAccess
+        onAuthenticated={authenticated}
+        initialError={accessError || authError}
+        initialNotice={accessNotice}
+        initialIssue={accessIssue}
+        initialEmail={account?.email || ''}
+        recoveryMode={recoveryMode}
+        onRecoveryComplete={() => setRecoveryMode(false)}
+      />
+    );
   }
 
   const switchOrganization = (nextOrganization: Organization) => {
@@ -1930,9 +2015,12 @@ export default function App() {
   if (organizations.length === 0) {
     return <OrganizationAccess
       authenticatedWithoutOrganization
-      initialError={authError}
+      accountEmail={account.email}
+      initialError={accessError || authError}
+      initialNotice={accessNotice}
       onAuthenticated={authenticated}
       onLogout={logout}
+      onRefreshAccess={refreshAccess}
     />;
   }
 
@@ -1944,13 +2032,12 @@ export default function App() {
           <button type="button" className="rounded-lg bg-amber-400 px-4 py-2 font-semibold text-slate-950" onClick={() => {
             setOrganizationDataError('');
             setOrganizationDataOrganizationId(null);
-            if (organization && activeMembership) {
-              void hydrateOrganizationStorage(
-                organization.id,
-                organization.name === 'Univision Design and Construction Ltd.' && activeMembership.role === 'admin'
-              ).then(() => setOrganizationDataOrganizationId(organization.id)).catch((error: unknown) =>
-                setOrganizationDataError(error instanceof Error ? error.message : 'Unable to load organization data.')
-              );
+            if (organization) {
+              void hydrateOrganizationStorage(organization.id)
+                .then(() => setOrganizationDataOrganizationId(organization.id))
+                .catch((error: unknown) =>
+                  setOrganizationDataError(error instanceof Error ? error.message : 'Unable to load organization data.')
+                );
             }
           }}>Retry server connection</button>
         )}
