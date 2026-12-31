@@ -177,6 +177,9 @@ revoke all on function public.handle_server_account_confirmation() from public;
 revoke all on function public.bootstrap_current_account() from public;
 grant execute on function public.bootstrap_current_account() to authenticated;
 
-raise notice 'All organizations, accounts and verification tokens deleted. The first verified signup will become the Univision admin.';
+do $$
+begin
+  raise notice 'All organizations, accounts and verification tokens deleted. The first verified signup will become the Univision admin.';
+end $$;
 
 commit;
