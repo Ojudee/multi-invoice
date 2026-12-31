@@ -12,6 +12,7 @@ import {
   resendEmailConfirmation,
   requestPasswordReset,
   updateAccountPassword,
+  updateOrganizationProfile,
 } from '../services/organizationAuth';
 import { AuthIssue, toAuthError } from '../services/authErrors';
 import { DEFAULT_COMPANY } from '../data/constants';
@@ -54,6 +55,7 @@ export function OrganizationAccess({
 }: AccessProps) {
   const [mode, setMode] = useState<AccessMode>(recoveryMode ? 'update_password' : 'signup');
   const [name, setName] = useState('');
+  const [organizationName, setOrganizationName] = useState('');
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -113,7 +115,7 @@ export function OrganizationAccess({
     setBusy(true);
     try {
       if (mode === 'signup') {
-        const result = await registerAccount(name, email, password);
+        const result = await registerAccount(name, email, password, organizationName);
         if (result.workspace) {
           onAuthenticated(result.workspace);
         } else {
@@ -156,10 +158,10 @@ export function OrganizationAccess({
       <main className="flex min-h-screen min-h-[100dvh] items-center justify-center bg-slate-950 px-4 text-slate-100">
         <section className="w-full max-w-md space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center shadow-2xl">
           <Building2 className="mx-auto h-9 w-9 text-amber-300" />
-          <h1 className="text-xl font-extrabold text-white">Waiting for organization access</h1>
+          <h1 className="text-xl font-extrabold text-white">Create your organization</h1>
           <p className="text-sm leading-relaxed text-slate-300">
-            Your account is registered, but it is not a member of an organization yet. Ask an organization administrator to add{' '}
-            <strong className="text-white">{accountEmail || 'your email address'}</strong>, then refresh this page.
+            Your account is registered, but it is not a member of an organization yet. Create your own organization below, or ask an organization administrator to add{' '}
+            <strong className="text-white">{accountEmail || 'your email address'}</strong>.
           </p>
           {initialError && <p role="alert" className="text-sm text-rose-200">{initialError}</p>}
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -181,7 +183,7 @@ export function OrganizationAccess({
                   }
                 }}
               >
-                <span className="inline-flex items-center gap-1.5"><RefreshCw className="h-4 w-4" />Refresh access</span>
+                <span className="inline-flex items-center gap-1.5"><RefreshCw className="h-4 w-4" />Create my organization</span>
               </button>
             )}
             <button type="button" className={secondaryButtonClass} onClick={onLogout}>Sign out</button>
@@ -231,10 +233,22 @@ export function OrganizationAccess({
           <>
             <form className="space-y-4" onSubmit={submit}>
               {mode === 'signup' && (
-                <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
-                  Your name
-                  <input className={fieldClass} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required />
-                </label>
+                <>
+                  <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
+                    Your name
+                    <input className={fieldClass} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required />
+                  </label>
+                  <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
+                    Organization name <span className="font-normal text-slate-400">(optional — you can add more later)</span>
+                    <input
+                      className={fieldClass}
+                      autoComplete="organization"
+                      placeholder="e.g. Your Company Ltd."
+                      value={organizationName}
+                      onChange={(event) => setOrganizationName(event.target.value)}
+                    />
+                  </label>
+                </>
               )}
               {mode !== 'update_password' && (
                 <label className="block space-y-1.5 text-xs font-semibold text-slate-300">
@@ -359,7 +373,7 @@ export function OrganizationAccess({
 
             {mode === 'signup' && (
               <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-400">
-                The first verified account becomes the Univision administrator. Additional accounts are added to an organization by its admin after signup.
+                Every verified account gets its own organization as administrator. Create additional organizations anytime, or add teammates from an organization you administer.
               </p>
             )}
           </>
@@ -379,44 +393,66 @@ interface ManagerProps {
 }
 
 export function OrganizationManager({ data, account, organization, onClose, onDataChanged, onSwitch }: ManagerProps) {
+  const [profileName, setProfileName] = useState(organization.name);
+  const [profileTagline, setProfileTagline] = useState(organization.company.tagline || '');
+  const [profileSlogan, setProfileSlogan] = useState(organization.company.slogan || '');
+  const [profilePhone, setProfilePhone] = useState(organization.company.phone || '');
+  const [profileEmail, setProfileEmail] = useState(organization.company.email || '');
+  const [profileAddress, setProfileAddress] = useState(organization.company.address || '');
   const [orgName, setOrgName] = useState('');
-  const [companyName, setCompanyName] = useState('');
-  const [companyTagline, setCompanyTagline] = useState('');
-  const [companyPhone, setCompanyPhone] = useState('');
-  const [companyEmail, setCompanyEmail] = useState('');
-  const [companyAddress, setCompanyAddress] = useState('');
   const [memberEmail, setMemberEmail] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const company: CompanyInfo = {
-    ...DEFAULT_COMPANY,
-    name: companyName.trim() || orgName.trim(),
-    tagline: companyTagline.trim(),
-    phone: companyPhone.trim(),
-    email: companyEmail.trim(),
-    address: companyAddress.trim(),
-  };
+
+  useEffect(() => {
+    setProfileName(organization.name);
+    setProfileTagline(organization.company.tagline || '');
+    setProfileSlogan(organization.company.slogan || '');
+    setProfilePhone(organization.company.phone || '');
+    setProfileEmail(organization.company.email || '');
+    setProfileAddress(organization.company.address || '');
+  }, [organization.id, organization.name, organization.company]);
+
   const members = data.accounts.filter((candidate) =>
     candidate.memberships.some((membership) => membership.organizationId === organization.id)
   );
 
-  const submit = async (event: FormEvent, action: 'organization' | 'member') => {
+  const submit = async (event: FormEvent, action: 'profile' | 'organization' | 'member') => {
     event.preventDefault();
     setError('');
     setNotice('');
     setBusy(true);
     try {
-      if (action === 'organization') {
+      if (action === 'profile') {
+        const company: CompanyInfo = {
+          ...organization.company,
+          name: profileName.trim(),
+          tagline: profileTagline.trim(),
+          slogan: profileSlogan.trim(),
+          phone: profilePhone.trim(),
+          email: profileEmail.trim(),
+          address: profileAddress.trim(),
+        };
+        await updateOrganizationProfile(organization.id, profileName, company);
+        onDataChanged();
+        setNotice('Organization profile saved. New invoices will use these company details.');
+      } else if (action === 'organization') {
+        const company: CompanyInfo = {
+          ...DEFAULT_COMPANY,
+          name: orgName.trim(),
+          email: account.email,
+        };
         const created = await addOrganization(account.id, organization.id, orgName, company);
+        setOrgName('');
         onDataChanged();
         onSwitch(created);
-        return;
+      } else {
+        await addOrganizationMember(account.id, organization.id, '', memberEmail, '');
+        setMemberEmail('');
+        onDataChanged();
+        setNotice('Registered account added as an organization member.');
       }
-      await addOrganizationMember(account.id, organization.id, '', memberEmail, '');
-      setMemberEmail('');
-      onDataChanged();
-      setNotice('Registered account added as an organization member.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to complete this action.');
     } finally {
@@ -434,16 +470,24 @@ export function OrganizationManager({ data, account, organization, onClose, onDa
           </div>
           <button className="rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800" onClick={onClose}>Close</button>
         </div>
+        <form onSubmit={(event) => submit(event, 'profile')} className="mb-5 space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+          <h3 className="font-bold text-white">Company details on invoices</h3>
+          <p className="text-xs text-slate-400">Shown in the header and footer of this organization's invoices and schedules.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input className={fieldClass} placeholder="Organization name" value={profileName} onChange={(event) => setProfileName(event.target.value)} required />
+            <input className={fieldClass} placeholder="Company tagline" value={profileTagline} onChange={(event) => setProfileTagline(event.target.value)} />
+            <input className={fieldClass} placeholder="Slogan" value={profileSlogan} onChange={(event) => setProfileSlogan(event.target.value)} />
+            <input className={fieldClass} placeholder="Phone" value={profilePhone} onChange={(event) => setProfilePhone(event.target.value)} />
+            <input className={fieldClass} type="email" placeholder="Email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} />
+            <input className={fieldClass} placeholder="Address" value={profileAddress} onChange={(event) => setProfileAddress(event.target.value)} />
+          </div>
+          <button className={buttonClass} disabled={busy}>Save organization profile</button>
+        </form>
         <div className="grid gap-5 md:grid-cols-2">
           <form onSubmit={(event) => submit(event, 'organization')} className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-            <h3 className="font-bold text-white">Create organization</h3>
-            <p className="text-xs text-slate-400">You become its admin. Its invoices and portal data start separately.</p>
+            <h3 className="font-bold text-white">Create another organization</h3>
+            <p className="text-xs text-slate-400">You become its admin. Its invoices and portal data start separately. You can customize company details after creating it.</p>
             <input className={fieldClass} placeholder="Organization name" value={orgName} onChange={(event) => setOrgName(event.target.value)} required />
-            <input className={fieldClass} placeholder="Company display name" value={companyName} onChange={(event) => setCompanyName(event.target.value)} />
-            <input className={fieldClass} placeholder="Company tagline" value={companyTagline} onChange={(event) => setCompanyTagline(event.target.value)} />
-            <input className={fieldClass} placeholder="Company phone" value={companyPhone} onChange={(event) => setCompanyPhone(event.target.value)} />
-            <input className={fieldClass} type="email" placeholder="Company email" value={companyEmail} onChange={(event) => setCompanyEmail(event.target.value)} />
-            <input className={fieldClass} placeholder="Company address" value={companyAddress} onChange={(event) => setCompanyAddress(event.target.value)} />
             <button className={buttonClass} disabled={busy}>Create and switch</button>
           </form>
           <form onSubmit={(event) => submit(event, 'member')} className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">

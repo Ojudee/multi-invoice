@@ -18,8 +18,8 @@ export const UnivisionLogo: React.FC<UnivisionLogoProps> = ({
   light = false,
   stacked = false,
   emblemOnly = false,
-  brandName = 'UNIVISION',
-  brandSubtitle = 'DESIGN AND CONSTRUCTION LTD.',
+  brandName = '',
+  brandSubtitle = '',
 }) => {
   // Sizing definitions
   const iconSize =

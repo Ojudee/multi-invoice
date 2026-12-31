@@ -66,7 +66,7 @@ export const INITIAL_BOQ_PROJECT: BOQProject = {
   clientEmail: '',
   projectAddress: 'Site Location, The Gambia',
   cityRegion: 'West Coast Region, The Gambia',
-  preparedBy: 'UNIVISION Design & Construction Ltd (Quantity Surveying Dept.)',
+  preparedBy: 'Quantity Surveying Department',
   date: new Date().toISOString().split('T')[0],
   version: 'Final Issue',
   grossFloorArea: 250,
@@ -80,7 +80,7 @@ export const INITIAL_BOQ_PROJECT: BOQProject = {
 
   notes: [
     'All rates are in Gambian Dalasi (GMD) and include material supply, haulage to site, labor, and equipment.',
-    'Measurements are based on architectural and structural working drawings provided by Univision Ltd.',
+    'Measurements are based on architectural and structural working drawings provided by the client.',
     'Concrete grade specified is C25/30 (1:1.5:3 mix ratio) for all structural frame elements.',
     'Sandcrete blocks to be manufactured with clean coarse silica sand with minimum crushing strength of 3.5 N/mm².',
     'Contingency allowance shall only be expended on the written instruction of the Project Architect/Engineer.',

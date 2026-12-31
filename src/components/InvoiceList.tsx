@@ -381,7 +381,7 @@ export const InvoiceList: React.FC<InvoiceListProps> = ({
                     className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs rounded-lg flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4 text-amber-400" />
-                    <span>Load Univision Templates</span>
+                    <span>Load Sample Templates</span>
                   </button>
                 )}
               </div>

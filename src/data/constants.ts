@@ -1,15 +1,15 @@
 import { CompanyInfo, PackageDefinition } from '../types';
 
 export const DEFAULT_COMPANY: CompanyInfo = {
-  name: 'UNIVISION',
-  tagline: 'DESIGN AND CONSTRUCTION LTD.',
-  slogan: 'Build Your Vision With Us',
-  phone: '+220 872104724',
-  email: 'univision0111@gmail.com',
-  address: 'Sukuta-jabang Highway, Sukuta Dalaba',
-  bannerTitle: 'ARCHITECTURAL & STRUCTURAL ENGINEERING SERVICES',
-  bannerValues: 'PROFESSIONAL | ACCURATE | RELIABLE | FAST TURNAROUND',
-  footerQuote: 'Building Today, Designing Tomorrow',
+  name: 'My Company',
+  tagline: '',
+  slogan: '',
+  phone: '',
+  email: '',
+  address: '',
+  bannerTitle: 'INVOICES & SERVICE DELIVERY',
+  bannerValues: '',
+  footerQuote: '',
 };
 
 // 01 ARCHITECTURAL DRAWING PACKAGE (from Flyer)
@@ -257,30 +257,30 @@ export const DEFAULT_TERMS: string[] = [
 export const BANK_PRESETS = [
   {
     bankName: 'Trust Bank Ltd (The Gambia)',
-    accountName: 'UNIVISION DESIGN AND CONSTRUCTION LTD',
-    accountNumber: '110-384920-01',
-    branch: 'Sukuta / Senegambia Branch',
-    swiftCode: 'TBLGGMB1',
+    accountName: '',
+    accountNumber: '',
+    branch: '',
+    swiftCode: '',
     mobileMoneyProvider: 'Wave & QMoney',
-    mobileMoneyNumber: '+220 872104724',
+    mobileMoneyNumber: '',
   },
   {
     bankName: 'Ecobank The Gambia',
-    accountName: 'UNIVISION DESIGN AND CONSTRUCTION LTD',
-    accountNumber: '003-012948-22',
-    branch: 'Kairaba Avenue Branch',
-    swiftCode: 'ECOCGMGM',
+    accountName: '',
+    accountNumber: '',
+    branch: '',
+    swiftCode: '',
     mobileMoneyProvider: 'Afrimoney',
-    mobileMoneyNumber: '+220 7712390',
+    mobileMoneyNumber: '',
   },
   {
     bankName: 'Guaranty Trust Bank (Gambia) Ltd',
-    accountName: 'UNIVISION DESIGN AND CONSTRUCTION LTD',
-    accountNumber: '204-108745-110',
-    branch: 'Brusubi Roundabout Branch',
-    swiftCode: 'GTBKGMB1',
+    accountName: '',
+    accountNumber: '',
+    branch: '',
+    swiftCode: '',
     mobileMoneyProvider: 'Wave',
-    mobileMoneyNumber: '+220 872104724',
+    mobileMoneyNumber: '',
   },
 ];
 

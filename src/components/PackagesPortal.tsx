@@ -27,12 +27,11 @@ import {
   SITE_INSPECTION_PACKAGE,
   FLYER_VALUE_PROPOSITIONS,
   getBOQPackageFee,
-  DEFAULT_COMPANY,
 } from '../data/constants';
 import { usePackageServices, PackageCategory } from '../services/packageServicesStorage';
 import { ServicePackageEditorModal } from './ServicePackageEditorModal';
-import { Invoice } from '../types';
-import { UnivisionLogo } from './UnivisionLogo';
+import { CompanyInfo, Invoice } from '../types';
+import { OrganizationBrand } from './OrganizationBrand';
 import { usePortalStorage } from '../services/portalStorage';
 
 interface PackageEstimatorState {
@@ -73,6 +72,7 @@ function isPackageEstimatorState(value: unknown): value is PackageEstimatorState
 }
 
 interface PackagesPortalProps {
+  company: CompanyInfo;
   isStandaloneWindow?: boolean;
   onPopoutWindow?: () => void;
   onGenerateInvoice?: (invoiceData: Partial<Invoice>) => void;
@@ -81,6 +81,7 @@ interface PackagesPortalProps {
 }
 
 export function PackagesPortal({
+  company,
   isStandaloneWindow = false,
   onPopoutWindow,
   onGenerateInvoice,
@@ -176,7 +177,7 @@ export function PackagesPortal({
       invoiceNumber: `INV-PKG-${Math.floor(100 + Math.random() * 900)}`,
       date: new Date().toISOString().split('T')[0],
       project: {
-        projectName: 'Univision Design & Engineering Turnkey Package',
+        projectName: `${company.name} Design & Engineering Turnkey Package`,
         projectAddress: 'Plot Site, The Gambia',
         cityProvince: 'West Coast Region',
         postalCode: 'WCR',
@@ -185,7 +186,7 @@ export function PackagesPortal({
       addons,
       packageType: archTier,
       packageRate: ARCHITECTURAL_PACKAGES[archTier].rate,
-      additionalNotes: `Turnkey Package Agreement based on Official Univision Design Service Packages.\nIncludes Architectural (${archTier}), Structural (${structTier})${includeBOQ ? `, BOQ (${boqTier})` : ''}${includeInspection ? ', and Site Inspection' : ''}.`,
+      additionalNotes: `Turnkey Package Agreement based on Official ${company.name} Design Service Packages.\nIncludes Architectural (${archTier}), Structural (${structTier})${includeBOQ ? `, BOQ (${boqTier})` : ''}${includeInspection ? ', and Site Inspection' : ''}.`,
       currency: 'GMD',
       unit: 'm²',
     };
@@ -225,7 +226,7 @@ export function PackagesPortal({
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                UNIVISION DESIGN AND CONSTRUCTION LTD. • Quality Designs. Accurate Solutions. Smarter Construction.
+                {company.name} • Quality Designs. Accurate Solutions. Smarter Construction.
               </p>
             </div>
           </div>
@@ -264,8 +265,8 @@ export function PackagesPortal({
         {/* Banner Title */}
         <div className="text-center space-y-1">
           <div className="inline-flex items-center gap-2 bg-blue-900/40 border border-blue-500/30 px-3 py-1 rounded-full text-xs text-blue-300 font-bold uppercase tracking-wider mb-1">
-            <UnivisionLogo emblemOnly size="sm" />
-            UNIVISION DESIGN AND CONSTRUCTION LTD.
+            <OrganizationBrand company={company} emblemOnly size="sm" />
+            {company.name}
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
             PROFESSIONAL DESIGN SERVICE PACKAGES
@@ -779,10 +780,10 @@ export function PackagesPortal({
           </div>
         </div>
 
-        {/* WHY CHOOSE UNIVISION (From Flyer) */}
+        {/* WHY CHOOSE THIS ORGANIZATION */}
         <div className="border-t border-slate-800 pt-6">
           <h3 className="text-center font-bold text-white text-sm uppercase tracking-wider mb-4">
-            WHY CHOOSE UNIVISION DESIGN AND CONSTRUCTION LTD?
+            WHY CHOOSE {company.name.toUpperCase()}?
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
             {FLYER_VALUE_PROPOSITIONS.map((val, idx) => (

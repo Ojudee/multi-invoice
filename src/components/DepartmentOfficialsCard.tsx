@@ -47,7 +47,7 @@ export function DepartmentOfficialsCard({
             </span>
           </div>
           <span className="text-[9px] text-slate-500 font-mono">
-            Univision Design & Construction Ltd • ISO 9001 Compliance
+            ISO 9001 Compliance
           </span>
         </div>
 
@@ -157,7 +157,7 @@ export function DepartmentOfficialsCard({
                 type="button"
                 onClick={() => resetToDefaults(department)}
                 className="px-2.5 py-1.5 bg-slate-750 hover:bg-slate-700 text-slate-300 border border-slate-600 rounded-lg text-xs flex items-center gap-1 transition cursor-pointer"
-                title="Reset to Univision standard personnel list"
+                title="Reset to default personnel list"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Reset</span>

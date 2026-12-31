@@ -101,7 +101,8 @@ async function bootstrapCurrentAccount(): Promise<void> {
 export async function registerAccount(
   name: string,
   email: string,
-  password: string
+  password: string,
+  organizationName = ''
 ): Promise<{ workspace: WorkspaceData | null; confirmationRequired: boolean }> {
   const normalizedEmail = validateCredentials(name, email, password);
   const client = requireSupabase();
@@ -109,7 +110,10 @@ export async function registerAccount(
     email: normalizedEmail,
     password,
     options: {
-      data: { full_name: name.trim() },
+      data: {
+        full_name: name.trim(),
+        organization_name: organizationName.trim(),
+      },
       emailRedirectTo: getAuthRedirectUrl(),
     },
   });
@@ -292,18 +296,33 @@ export async function loadOrganizationAdminData(organizationId: string): Promise
 
 export async function addOrganization(
   _accountId: string,
-  sourceOrganizationId: string,
+  _sourceOrganizationId: string,
   name: string,
   company: CompanyInfo
 ): Promise<Organization> {
   const client = requireSupabase();
   const { data, error } = await client.rpc('create_organization', {
-    source_organization_id: sourceOrganizationId,
     organization_name: name.trim(),
     company_profile: company,
   });
   throwIfError(error);
   if (!data) throw new Error('The server did not return the new organization.');
+  return mapOrganization(data);
+}
+
+export async function updateOrganizationProfile(
+  organizationId: string,
+  name: string,
+  company: CompanyInfo
+): Promise<Organization> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('update_organization_profile', {
+    p_organization_id: organizationId,
+    p_organization_name: name.trim(),
+    p_company_profile: company,
+  });
+  throwIfError(error);
+  if (!data) throw new Error('The server did not return the updated organization.');
   return mapOrganization(data);
 }
 

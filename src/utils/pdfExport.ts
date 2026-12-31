@@ -1,6 +1,6 @@
 import { Invoice } from '../types';
 import { downloadPixelPerfectPDF, downloadPrintableHTML, PDFExportOptions } from './pixelPerfectPdf';
-import { generateUnivisionPDF } from './vectorPdfGenerator';
+import { generateInvoicePDF } from './vectorPdfGenerator';
 
 export type { PDFExportOptions };
 export { downloadPrintableHTML };
@@ -24,11 +24,11 @@ export async function downloadInvoicePDF(
     // Fallback if DOM element wasn't accessible
     console.warn('Falling back to vector PDF generation...');
     onProgress?.('Generating fallback vector PDF...');
-    return generateUnivisionPDF(invoice);
+    return generateInvoicePDF(invoice);
   } catch (error) {
     console.warn('DOM capture error, using vector PDF fallback:', error);
     try {
-      return generateUnivisionPDF(invoice);
+      return generateInvoicePDF(invoice);
     } catch {
       return false;
     }

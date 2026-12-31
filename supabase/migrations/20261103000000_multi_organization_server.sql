@@ -122,48 +122,64 @@ create policy "Organization data can be deleted by members"
 on public.organization_data for delete to authenticated
 using (public.is_organization_member(organization_id));
 
-create or replace function public.assign_first_univision_admin(target_user_id uuid)
+-- Every verified account gets its own organization with the admin role.
+create or replace function public.ensure_personal_organization(target_user_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  univision_organization_id uuid;
+  account_email text;
+  account_meta jsonb;
+  account_name text;
+  organization_name text;
+  created_organization_id uuid;
 begin
-  perform pg_advisory_xact_lock(814223, 1);
-  if exists (select 1 from public.memberships) then
+  perform pg_advisory_xact_lock(814223, 2);
+
+  if exists (select 1 from public.memberships where user_id = target_user_id) then
     return;
   end if;
 
-  select o.id
-    into univision_organization_id
-    from public.organizations o
-    where o.name = 'Univision Design and Construction Ltd.'
-    order by o.created_at, o.id
-    limit 1;
+  select lower(coalesce(email, '')), coalesce(raw_user_meta_data, '{}'::jsonb)
+    into account_email, account_meta
+    from auth.users
+   where id = target_user_id;
 
-  if univision_organization_id is null then
-    insert into public.organizations (name, company)
-    values (
-      'Univision Design and Construction Ltd.',
-      '{
-        "name": "UNIVISION",
-        "tagline": "DESIGN AND CONSTRUCTION LTD.",
-        "slogan": "Build Your Vision With Us",
-        "phone": "+220 872104724",
-        "email": "univision0111@gmail.com",
-        "address": "Sukuta-jabang Highway, Sukuta Dalaba",
-        "bannerTitle": "ARCHITECTURAL & STRUCTURAL ENGINEERING SERVICES",
-        "bannerValues": "PROFESSIONAL | ACCURATE | RELIABLE | FAST TURNAROUND",
-        "footerQuote": "Building Today, Designing Tomorrow"
-      }'::jsonb
-    )
-    returning id into univision_organization_id;
+  if not found then
+    return;
   end if;
 
+  account_name := coalesce(
+    nullif(trim(account_meta ->> 'full_name'), ''),
+    nullif(split_part(account_email, '@', 1), ''),
+    'Account'
+  );
+  organization_name := coalesce(
+    nullif(trim(account_meta ->> 'organization_name'), ''),
+    account_name || '''s Organization'
+  );
+
+  insert into public.organizations (name, company)
+  values (
+    organization_name,
+    jsonb_build_object(
+      'name', organization_name,
+      'tagline', coalesce(nullif(trim(account_meta ->> 'company_tagline'), ''), ''),
+      'slogan', '',
+      'phone', '',
+      'email', account_email,
+      'address', '',
+      'bannerTitle', 'INVOICES & SERVICE DELIVERY',
+      'bannerValues', '',
+      'footerQuote', ''
+    )
+  )
+  returning id into created_organization_id;
+
   insert into public.memberships (organization_id, user_id, role)
-  values (univision_organization_id, target_user_id, 'admin')
+  values (created_organization_id, target_user_id, 'admin')
   on conflict (organization_id, user_id) do nothing;
 end;
 $$;
@@ -186,7 +202,7 @@ begin
         full_name = case when public.profiles.full_name = '' then excluded.full_name else public.profiles.full_name end;
 
   if new.email_confirmed_at is not null then
-    perform public.assign_first_univision_admin(new.id);
+    perform public.ensure_personal_organization(new.id);
   end if;
 
   return new;
@@ -205,16 +221,15 @@ begin
    where id = new.id;
 
   if old.email_confirmed_at is null and new.email_confirmed_at is not null then
-    perform public.assign_first_univision_admin(new.id);
+    perform public.ensure_personal_organization(new.id);
   end if;
 
   return new;
 end;
 $$;
 
--- Self-healing bootstrap for a signed-in user whose profile or first-admin
--- membership was never created (for example, if an account existed before the
--- migration was applied). Never grants access to an existing organization.
+-- Self-healing bootstrap for a signed-in user whose profile or organization
+-- membership was never created. Never grants access to another user's org.
 create or replace function public.bootstrap_current_account()
 returns void
 language plpgsql
@@ -245,7 +260,7 @@ begin
     set email = excluded.email,
         full_name = case when public.profiles.full_name = '' then excluded.full_name else public.profiles.full_name end;
 
-  perform public.assign_first_univision_admin(caller_id);
+  perform public.ensure_personal_organization(caller_id);
 end;
 $$;
 
@@ -260,7 +275,6 @@ after update of email, email_confirmed_at on auth.users
 for each row execute function public.handle_server_account_confirmation();
 
 create or replace function public.create_organization(
-  source_organization_id uuid,
   organization_name text,
   company_profile jsonb
 )
@@ -274,9 +288,6 @@ declare
 begin
   if (select auth.uid()) is null then
     raise exception 'Sign in is required.';
-  end if;
-  if not public.is_organization_admin(source_organization_id) then
-    raise exception 'An organization administrator is required to create an organization.';
   end if;
   if nullif(trim(organization_name), '') is null then
     raise exception 'Enter an organization name.';
@@ -293,6 +304,54 @@ begin
   values (created_organization.id, (select auth.uid()), 'admin');
 
   return created_organization;
+end;
+$$;
+
+create or replace function public.create_organization(
+  source_organization_id uuid,
+  organization_name text,
+  company_profile jsonb
+)
+returns public.organizations
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  return public.create_organization(organization_name, company_profile);
+end;
+$$;
+
+create or replace function public.update_organization_profile(
+  p_organization_id uuid,
+  p_organization_name text,
+  p_company_profile jsonb
+)
+returns public.organizations
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  updated_organization public.organizations;
+begin
+  if not public.is_organization_admin(p_organization_id) then
+    raise exception 'Only an administrator of this organization can update its profile.';
+  end if;
+  if nullif(trim(p_organization_name), '') is null then
+    raise exception 'Enter an organization name.';
+  end if;
+  if p_company_profile is null or jsonb_typeof(p_company_profile) <> 'object' then
+    raise exception 'A valid company profile is required.';
+  end if;
+
+  update public.organizations
+     set name = trim(p_organization_name),
+         company = p_company_profile
+   where id = p_organization_id
+  returning * into updated_organization;
+
+  return updated_organization;
 end;
 $$;
 
@@ -338,16 +397,20 @@ $$;
 
 revoke all on function public.is_organization_member(uuid) from public;
 revoke all on function public.is_organization_admin(uuid) from public;
-revoke all on function public.assign_first_univision_admin(uuid) from public;
+revoke all on function public.ensure_personal_organization(uuid) from public;
 revoke all on function public.handle_new_server_account() from public;
 revoke all on function public.handle_server_account_confirmation() from public;
 revoke all on function public.bootstrap_current_account() from public;
+revoke all on function public.create_organization(text, jsonb) from public;
 revoke all on function public.create_organization(uuid, text, jsonb) from public;
+revoke all on function public.update_organization_profile(uuid, text, jsonb) from public;
 revoke all on function public.add_organization_member(uuid, text) from public;
 grant execute on function public.is_organization_member(uuid) to authenticated;
 grant execute on function public.is_organization_admin(uuid) to authenticated;
 grant execute on function public.bootstrap_current_account() to authenticated;
+grant execute on function public.create_organization(text, jsonb) to authenticated;
 grant execute on function public.create_organization(uuid, text, jsonb) to authenticated;
+grant execute on function public.update_organization_profile(uuid, text, jsonb) to authenticated;
 grant execute on function public.add_organization_member(uuid, text) to authenticated;
 
 grant select, update on public.profiles to authenticated;

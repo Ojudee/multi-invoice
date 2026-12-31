@@ -7,7 +7,7 @@ import { calculateInvoice, formatCurrency, formatDateToSlash } from './calculati
  * Does NOT rely on html2canvas or DOM rendering, making it 100% immune to
  * CSS errors, iframe sandboxing, tainted canvases, or cross-origin issues.
  */
-export function generateUnivisionPDF(invoice: Invoice): boolean {
+export function generateInvoicePDF(invoice: Invoice): boolean {
   try {
     const calculations = calculateInvoice(invoice);
     const formattedDate = formatDateToSlash(invoice.date);
@@ -34,7 +34,7 @@ export function generateUnivisionPDF(invoice: Invoice): boolean {
     // 1. TOP HEADER SECTION (y: 10 - 28 mm)
     // ==========================================
 
-    // Official Univision Vector Logo (x: 10, y: 9)
+    // Organization vector emblem (x: 10, y: 9)
     const lx = 10;
     const ly = 9;
 
@@ -72,10 +72,11 @@ export function generateUnivisionPDF(invoice: Invoice): boolean {
     doc.line(lx + 9.4, ly + 7.2, lx + 9.4, ly + 1.8);
 
     // Wordmark
+    const companyName = invoice.company.name || 'Organization';
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
+    doc.setFontSize(companyName.length > 18 ? 10 : 14);
     doc.setTextColor(...primaryNavy);
-    doc.text('UNIVISION', lx + 13, ly + 6);
+    doc.text(companyName.toUpperCase(), lx + 13, ly + 6);
 
     // Golden Divider Line with Diamond
     doc.setDrawColor(...brandGold);
@@ -90,7 +91,7 @@ export function generateUnivisionPDF(invoice: Invoice): boolean {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6);
     doc.setTextColor(...primaryNavy);
-    doc.text('DESIGN AND CONSTRUCTION LTD.', lx + 13, ly + 11.5);
+    doc.text(invoice.company.tagline || '', lx + 13, ly + 11.5);
 
     // Center Contact Details
     const cx = 86;
@@ -105,7 +106,7 @@ export function generateUnivisionPDF(invoice: Invoice): boolean {
     doc.setFont('times', 'italic');
     doc.setFontSize(10.5);
     doc.setTextColor(...brandGold);
-    doc.text('Build Your Vision With Us', 200, ly + 6, { align: 'right' });
+    doc.text(invoice.company.slogan || '', 200, ly + 6, { align: 'right' });
 
     // Decorative line
     doc.setDrawColor(...primaryNavy);
@@ -497,7 +498,7 @@ export function generateUnivisionPDF(invoice: Invoice): boolean {
       let rfy = colY + 14.5;
       const inspectDeliverables = [
         'Stamped Engineering Site Report',
-        'Univision Technical Certification',
+        'Official Technical Certification',
         'Digital high-res photographic record',
         'Remedial recommendations memo',
         'Council inspection compliance copy',
@@ -833,15 +834,15 @@ export function generateUnivisionPDF(invoice: Invoice): boolean {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7);
     doc.setTextColor(255, 255, 255);
-    doc.text('UNIVISION DESIGN AND CONSTRUCTION LTD.', 14, 281);
+    doc.text(companyName.toUpperCase(), 14, 281);
 
     doc.setFont('times', 'italic');
     doc.setFontSize(8);
     doc.setTextColor(245, 158, 11);
-    doc.text(invoice.company.footerQuote || 'Your Dream | Our Design | Built Together', 196, 281, { align: 'right' });
+    doc.text(invoice.company.footerQuote || companyName, 196, 281, { align: 'right' });
 
     // Download document
-    doc.save(`${invoice.invoiceNumber}_Univision_Invoice.pdf`);
+    doc.save(`${invoice.invoiceNumber}_${companyName}_Invoice.pdf`);
     return true;
   } catch (err) {
     console.error('Vector PDF generation error:', err);

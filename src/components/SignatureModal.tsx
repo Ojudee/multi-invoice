@@ -21,7 +21,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
   const [mode, setMode] = useState<'draw' | 'type'>(initialType === 'type' ? 'type' : 'draw');
   const [typedName, setTypedName] = useState(initialType === 'type' ? initialSignature : clientName || '');
   const [fontStyle, setFontStyle] = useState<'cursive' | 'serif' | 'clean'>('cursive');
-  const [penColor, setPenColor] = useState<string>('#0b2341'); // Univision deep navy
+  const [penColor, setPenColor] = useState<string>('#0b2341'); // Deep navy
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -198,7 +198,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                     onClick={() => setPenColor('#0b2341')}
                     className={`w-5 h-5 rounded-full border-2 ${penColor === '#0b2341' ? 'border-amber-500 scale-110' : 'border-transparent'}`}
                     style={{ backgroundColor: '#0b2341' }}
-                    title="Univision Deep Navy"
+                    title="Deep Navy"
                   />
                   <button
                     type="button"

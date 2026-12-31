@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('Univision App Uncaught Error:', error, errorInfo);
+    console.error('Multi-Invoice App Uncaught Error:', error, errorInfo);
   }
 
   private handleReload = () => {
@@ -41,7 +41,7 @@ export class ErrorBoundary extends Component<Props, State> {
         if (key?.startsWith('univision_')) sessionStorage.removeItem(key);
       }
     } catch (e) {
-      console.error('Failed to reset Univision app storage:', e);
+      console.error('Failed to reset app storage:', e);
     }
     window.location.reload();
   };
@@ -56,7 +56,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
 
             <div>
-              <h1 className="text-lg font-bold text-white">Univision Multi-Invoice Studio</h1>
+              <h1 className="text-lg font-bold text-white">SAQ Multi-Invoice Studio</h1>
               <p className="text-xs text-slate-400 mt-1">
                 An unexpected interface error occurred while rendering. You can easily reload or reset to fresh defaults.
               </p>
@@ -82,7 +82,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 type="button"
                 onClick={this.handleResetStorage}
                 className="w-full sm:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 font-semibold text-xs rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer"
-                title="Deletes Univision app data from this browser and reloads defaults"
+                title="Deletes cached app data from this browser and reloads defaults"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
                 <span>Reset & Restore Defaults</span>

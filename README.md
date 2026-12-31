@@ -1,11 +1,11 @@
-# UNIVISION DESIGN AND CONSTRUCTION LTD.
-### Professional Architectural, Structural, BOQ, Site Inspection & Invoicing System
+# SAQ Multi-Invoice
+### Multi-Organization Architectural, Structural, BOQ, Site Inspection & Invoicing System
 
-Official production-grade engineering suite for **Univision Design and Construction Ltd.** located at Sukuta-jabang Highway, Sukuta Dalaba, The Gambia.
+A production-grade, multi-organization engineering invoicing suite. Each organization has its own accounts, company branding, invoices, schedules, and portal data.
 
-## Server-backed accounts and organizations
+## Server-backed multi-organization accounts
 
-Authentication and organization data use Supabase Auth and PostgreSQL. The first confirmed account after the database migration is applied is assigned the admin role for **Univision Design and Construction Ltd.** by a database trigger (with email confirmation disabled, the first signup is confirmed immediately). Later signups must be added to an organization by one of its admins. Each organization's portal data is stored in PostgreSQL and protected with row-level security; browser storage is only a local cache.
+Authentication and organization data use Supabase Auth and PostgreSQL. There is no built-in default organization: **every verified signup automatically creates its own organization** (named from the optional organization field on the signup form, or `<your name>'s Organization`) and its owner is that organization's admin. Any signed-in user can create additional organizations from **Manage organization**, and admins can add other registered accounts as members of the organizations they administer. Each organization's invoices, schedules, company branding, and portal data are stored separately in PostgreSQL and protected with row-level security; browser storage is only a local cache.
 
 The app can still be hosted as static files (including GitHub Pages) because authentication and persistence run on Supabase. Supabase Free has service quotas and may pause inactive projects; check the current Supabase plan and terms before relying on it for business-critical data. Free hosting is not a guarantee of unlimited or permanent availability.
 
@@ -18,20 +18,20 @@ This permanently deletes:
 - every row in `auth.users` (all accounts, including unconfirmed signups), `profiles`, `memberships`, `organizations`, and `organization_data`
 - all pending PKCE flow states, one-time verification tokens, password-reset tokens, sessions, and refresh tokens
 
-It also reinstalls the hardened account triggers and the `bootstrap_current_account` function. After the reset, the **first verified signup** creates a fresh Univision organization and becomes its admin. The app automatically purges obsolete browser-side accounts, organization scopes, and cached portal records on load, so old local data cannot be re-imported. **Export any invoices you need to keep before running the reset.**
+The app automatically purges obsolete browser-side accounts, organization scopes, and cached portal records on load, so old local data cannot be re-imported. **Export any invoices you need to keep before running the reset.**
 
 ### Configure Supabase
 
 1. Create a Supabase project on its Free plan.
-2. In the project's SQL Editor, run `supabase/migrations/20261103000000_multi_organization_server.sql` (and, on an existing project you want to wipe, `supabase/migrations/20261231000000_reset_organizations_and_accounts.sql`).
+2. In the project's SQL Editor, run `supabase/migrations/20261103000000_multi_organization_server.sql`. On an existing project you want to wipe, run `supabase/migrations/20261231000000_reset_organizations_and_accounts.sql` first. If your project already ran an older version of the schema, also run `supabase/migrations/20261231000001_per_organization_signup.sql` to replace the old first-user-only triggers with per-account organization provisioning.
 3. In **Authentication → URL Configuration**:
    - Set **Site URL** to the deployed app URL (for example `https://ojudee.github.io/multi-invoice/`).
    - Add the deployed app URL, `https://ojudee.github.io/multi-invoice/**`, and `http://localhost:3000/**` to **Redirect URLs**. Email verification and password-reset links return to the app URL; a mismatched redirect URL is the most common cause of broken email verification.
-   - Configure **Authentication → Providers → Email**: enable **Confirm email** to require verification, or disable it to let the first signup in immediately. Either mode works with the first-admin trigger.
+   - Configure **Authentication → Providers → Email**: enable **Confirm email** to require verification, or disable it to let the first signup in immediately. Either mode works with the per-account organization trigger.
    - If confirmation emails are not arriving, check **Authentication → Emails → Send Rate Limits / Logs** and spam folders.
 4. Copy the project URL and anon/publishable key into `.env.local` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`). Optionally set `VITE_AUTH_REDIRECT_URL` to override the verification return URL. For GitHub Actions, add the same names as repository Actions secrets and pass them to the build step.
 5. Never put a Supabase service-role key in the frontend or expose it in GitHub Pages build settings. The browser only needs the anon/publishable key; PostgreSQL row-level security enforces organization access.
-6. Deploy the app and use **Sign up**. The first verified account is the Univision admin. Other users sign up with their own email, verify it, then an organization admin adds the registered email from **Manage organization**. Members can switch organizations only after they have been added to them.
+6. Deploy the app and use **Sign up**. Verify your email (if confirmation is enabled) and you land in your own organization as its admin. Use **Manage organization** to edit company details shown on invoices, create more organizations, or add registered users as members. Switch between your organizations with the header dropdown.
 
 ### Account and email verification recovery
 
@@ -40,7 +40,7 @@ It also reinstalls the hardened account triggers and the `bootstrap_current_acco
 - **"User already registered"** → sign in, or resend the verification email if the account was never confirmed.
 - **Forgot password** → use **Forgot password?** on the sign-in screen; the reset link opens the app with a **Set a new password** form.
 - Both PKCE (`?code=...`) and token-hash (`?token_hash=...&type=signup`) confirmation links are supported.
-- If a member was just added to an organization while already signed in, use **Refresh access** on the waiting screen instead of signing out and back in.
+- If a member was just added to an organization while already signed in, use **Create my organization** / **Refresh access** on the waiting screen instead of signing out and back in.
 
 ### Install on desktop, phone, or tablet
 

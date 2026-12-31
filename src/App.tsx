@@ -50,7 +50,7 @@ import {
   SITE_INSPECTION_PACKAGE,
   getBOQPackageFee,
 } from './data/constants';
-import { UnivisionLogo } from './components/UnivisionLogo';
+import { OrganizationBrand } from './components/OrganizationBrand';
 import { InvoicePaper } from './components/InvoicePaper';
 import { InvoiceEditor } from './components/InvoiceEditor';
 import { InvoiceList } from './components/InvoiceList';
@@ -672,11 +672,11 @@ function InvoiceWorkspace({
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(activeInvoice, null, 2));
       const downloadAnchor = document.createElement('a');
       downloadAnchor.setAttribute('href', dataStr);
-      downloadAnchor.setAttribute('download', `${activeInvoice.invoiceNumber}_Univision_Data.json`);
+      downloadAnchor.setAttribute('download', `${activeInvoice.invoiceNumber}_Invoice_Data.json`);
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
-      setNotification(`Downloaded ${activeInvoice.invoiceNumber}_Univision_Data.json backup file`);
+      setNotification(`Downloaded ${activeInvoice.invoiceNumber}_Invoice_Data.json backup file`);
       setTimeout(() => setNotification(''), 3000);
     } catch {
       setNotification('Error downloading backup file');
@@ -689,13 +689,13 @@ function InvoiceWorkspace({
     setNotification(`Compiling preview-matched PDF for ${activeInvoice.invoiceNumber}...`);
 
     const success = await downloadInvoicePDF(activeInvoice, {
-      filename: `${activeInvoice.invoiceNumber}_Univision_Invoice.pdf`,
+      filename: `${activeInvoice.invoiceNumber}_Invoice.pdf`,
       onProgress: (msg) => setNotification(msg),
     });
 
     setIsGeneratingPDF(false);
     if (success) {
-      setNotification(`Downloaded ${activeInvoice.invoiceNumber}_Univision_Invoice.pdf`);
+      setNotification(`Downloaded ${activeInvoice.invoiceNumber}_Invoice.pdf`);
     } else {
       setNotification('Failed to generate PDF. Retrying...');
     }
@@ -737,7 +737,7 @@ function InvoiceWorkspace({
       const url = `${window.location.origin}${window.location.pathname}?portal=${targetPortal}`;
       const pop = window.open(
         url,
-        `Univision_${targetPortal}_Window`,
+        `${organization.company.name}_${targetPortal}_Window`,
         'width=1340,height=920,resizable=yes,scrollbars=yes,status=no'
       );
       if (pop) {
@@ -773,11 +773,7 @@ function InvoiceWorkspace({
           {/* Logo & Corporate Tagline */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              {organization.name === 'Univision Design and Construction Ltd.' ? (
-                <UnivisionLogo emblemOnly className="w-9 h-9 shrink-0 drop-shadow-md" />
-              ) : (
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-400/30 bg-amber-400/10 text-amber-300"><Building2 className="h-5 w-5" /></div>
-              )}
+              <OrganizationBrand company={organization.company} emblemOnly size="sm" className="shrink-0" />
               <div className="min-w-0">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="truncate font-extrabold text-sm sm:text-base tracking-tight text-white">{organization.company.name}</span>
@@ -1267,7 +1263,7 @@ function InvoiceWorkspace({
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
                   {activePortal === 'general'
-                    ? 'Explore and bundle across all four Univision engineering disciplines into combined contracts.'
+                    ? 'Explore and bundle across all four engineering disciplines into combined contracts.'
                     : `Edits made here operate 100% independently within the ${currentConfig.shortTitle} Portal.`}
                 </p>
               </div>
@@ -1285,6 +1281,7 @@ function InvoiceWorkspace({
             {/* EMBEDDED TECHNICAL TOOLS ACCORDING TO PORTAL */}
             {activePortal === 'general' && (
               <PackagesPortal
+                company={organization.company}
                 isStandaloneWindow={false}
                 onPopoutWindow={() => handlePopoutWindow('general')}
                 onGenerateInvoice={handleSyncTechnicalScheduleToInvoice}
@@ -1312,6 +1309,7 @@ function InvoiceWorkspace({
 
             {activePortal === 'architectural' && (
               <ArchitecturalSchedulePortal
+                company={organization.company}
                 isStandaloneWindow={false}
                 onPopoutWindow={() => handlePopoutWindow('architectural')}
                 onGenerateInvoice={handleSyncTechnicalScheduleToInvoice}
@@ -1326,6 +1324,7 @@ function InvoiceWorkspace({
 
             {activePortal === 'structural' && (
               <StructuralEngineeringPortal
+                company={organization.company}
                 isStandaloneWindow={false}
                 onPopoutWindow={() => handlePopoutWindow('structural')}
                 onGenerateInvoice={handleSyncTechnicalScheduleToInvoice}
@@ -1340,6 +1339,7 @@ function InvoiceWorkspace({
 
             {activePortal === 'boq' && (
               <BOQPortal
+                company={organization.company}
                 isStandaloneWindow={false}
                 onPopoutWindow={() => handlePopoutWindow('boq')}
                 onGenerateInvoice={handleSyncTechnicalScheduleToInvoice}
@@ -1354,6 +1354,7 @@ function InvoiceWorkspace({
 
             {activePortal === 'inspection' && (
               <SiteInspectionPortal
+                company={organization.company}
                 isStandaloneWindow={false}
                 onPopoutWindow={() => handlePopoutWindow('inspection')}
                 onGenerateInvoice={handleSyncTechnicalScheduleToInvoice}
@@ -1680,7 +1681,7 @@ function InvoiceWorkspace({
                       <span className="text-base font-extrabold text-white font-mono">D50,000 Fixed</span>
                     </div>
                     <p className="text-xs text-slate-400">
-                      End-to-end continuous construction site monitoring across all structural phases with Univision quality certification.
+                      End-to-end continuous construction site monitoring across all structural phases with certified quality assurance.
                     </p>
                     <ul className="space-y-2 text-xs text-slate-300">
                       {SITE_INSPECTION_PACKAGE.officialDeliverables.map((feat, idx) => (

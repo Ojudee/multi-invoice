@@ -60,12 +60,12 @@ export function calculateBOQ(project: BOQProject): BOQCalculationSummary {
   };
 }
 
-export function exportBOQToCSV(project: BOQProject): void {
+export function exportBOQToCSV(project: BOQProject, companyName = ''): void {
   const calculations = calculateBOQ(project);
   const rows: string[][] = [];
 
   // Header information
-  rows.push(['UNIVISION DESIGN AND CONSTRUCTION LTD']);
+  rows.push([companyName || 'BILL OF QUANTITIES EXPORT']);
   rows.push(['BILL OF QUANTITIES (BOQ) COST ESTIMATE SCHEDULE']);
   rows.push(['Project Number:', project.boqNumber]);
   rows.push(['Project Title:', `"${project.title.replace(/"/g, '""')}"`]);
@@ -109,7 +109,7 @@ export function exportBOQToCSV(project: BOQProject): void {
   const encodedUri = encodeURI(csvContent);
   const link = document.createElement('a');
   link.setAttribute('href', encodedUri);
-  link.setAttribute('download', `${project.boqNumber}_Univision_BOQ.csv`);
+  link.setAttribute('download', `${project.boqNumber}_${companyName || 'BOQ'}_BOQ.csv`);
   document.body.appendChild(link);
   link.click();
   link.remove();

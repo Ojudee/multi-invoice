@@ -52,7 +52,7 @@ export function DepartmentOfficialsModal({
             </div>
             <div>
               <h2 className="text-lg font-black text-white tracking-tight flex items-center gap-2">
-                <span>UNIVISION OFFICIAL PERSONNEL & TASK MATRIX</span>
+                <span>ORGANIZATION PERSONNEL & TASK MATRIX</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-bold border border-blue-400/30 uppercase tracking-widest">
                   WHO DID WHAT
                 </span>

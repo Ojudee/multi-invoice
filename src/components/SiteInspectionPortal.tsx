@@ -21,10 +21,10 @@ import {
   Mail,
   Check,
 } from 'lucide-react';
-import { UnivisionLogo } from './UnivisionLogo';
-import { DEFAULT_COMPANY, SITE_INSPECTION_PACKAGE } from '../data/constants';
+import { OrganizationBrand } from './OrganizationBrand';
+import { SITE_INSPECTION_PACKAGE } from '../data/constants';
 import { printInvoiceElement } from '../utils/printHelper';
-import { Invoice } from '../types';
+import { CompanyInfo, Invoice } from '../types';
 import { DepartmentOfficialsCard } from './DepartmentOfficialsCard';
 import { usePortalStorage } from '../services/portalStorage';
 
@@ -95,7 +95,7 @@ export const INITIAL_SITE_INSPECTION_PROJECT: SiteInspectionProject = {
   contractorName: 'Registered Site General Contractor',
   weatherCondition: 'Clear & Dry (31°C)',
   overallVerdict: 'Compliant & Approved',
-  summaryNotes: 'Site works inspected in accordance with Univision engineering drawings and municipal building code requirements. Structural spacing, cover blocks, and reinforcement steel bar grades conform to approved specifications.',
+  summaryNotes: 'Site works inspected in accordance with approved engineering drawings and municipal building code requirements. Structural spacing, cover blocks, and reinforcement steel bar grades conform to approved specifications.',
   feeAmount: SITE_INSPECTION_PACKAGE.fixedFee || 3500,
   checks: [
     { id: 'chk-1', category: 'Substructure & Foundation', item: 'Excavation depth, footing dimensions & soil bearing firm ground', status: 'Pass', notes: 'Bearing layer verified dry and firm' },
@@ -150,6 +150,7 @@ export const INITIAL_SITE_INSPECTION_PROJECT: SiteInspectionProject = {
 };
 
 interface SiteInspectionPortalProps {
+  company: CompanyInfo;
   isStandaloneWindow?: boolean;
   onPopoutWindow?: () => void;
   onGenerateInvoice?: (invoiceData: Partial<Invoice>) => void;
@@ -172,6 +173,7 @@ function isSiteInspectionProject(value: unknown): value is SiteInspectionProject
 }
 
 export function SiteInspectionPortal({
+  company,
   isStandaloneWindow = false,
   onPopoutWindow,
   onGenerateInvoice,
@@ -298,7 +300,7 @@ export function SiteInspectionPortal({
       ],
       packageType: 'custom',
       packageRate: project.feeAmount,
-      additionalNotes: `Official Site Inspection & Compliance Certification.\nReport No: ${project.reportNumber}\nStage: ${project.inspectionStage}\nInspector: ${project.inspectorName}\nVerdict: ${project.overallVerdict}\n\nIncludes:\n- Professional Site Walkthrough & Audit\n- Checklist Verification (${project.checks.length} Points)\n- Action Items & Rectification Tracking\n- Official Univision Stamped Certificate & Report`,
+      additionalNotes: `Official Site Inspection & Compliance Certification.\nReport No: ${project.reportNumber}\nStage: ${project.inspectionStage}\nInspector: ${project.inspectorName}\nVerdict: ${project.overallVerdict}\n\nIncludes:\n- Professional Site Walkthrough & Audit\n- Checklist Verification (${project.checks.length} Points)\n- Action Items & Rectification Tracking\n- Official Stamped Certificate & Report`,
       currency: 'GMD',
       unit: 'm²',
       packagesConfig: {
@@ -317,7 +319,7 @@ export function SiteInspectionPortal({
             'Technical Consultation & Advisory',
           ],
           officialDeliverables: [
-            `Official Univision Stamped Certificate #${project.reportNumber}`,
+            `Official Stamped Certificate #${project.reportNumber}`,
             'Photographic Audit & Remediation Recommendations',
           ],
         },
@@ -339,11 +341,11 @@ export function SiteInspectionPortal({
     if (activeTab !== 'report') {
       setActiveTab('report');
       setTimeout(() => {
-        printInvoiceElement('inspection-printable-sheet', 'Univision Official Site Inspection Certificate & Report');
+        printInvoiceElement('inspection-printable-sheet', `${company.name} Official Site Inspection Certificate & Report`);
       }, 150);
       return;
     }
-    printInvoiceElement('inspection-printable-sheet', 'Univision Official Site Inspection Certificate & Report');
+    printInvoiceElement('inspection-printable-sheet', `${company.name} Official Site Inspection Certificate & Report`);
   };
 
   const passCount = project.checks.filter((c) => c.status === 'Pass').length;
@@ -374,7 +376,7 @@ export function SiteInspectionPortal({
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                UNIVISION DESIGN AND CONSTRUCTION LTD. • Quality Audits, Punch Lists & Compliance Reports
+                {company.name} • Quality Audits, Punch Lists & Compliance Reports
               </p>
             </div>
           </div>
@@ -840,7 +842,7 @@ export function SiteInspectionPortal({
           <div className="space-y-4">
             <div className="flex justify-between items-center print:hidden">
               <span className="text-xs text-slate-400">
-                Univision Design & Construction Ltd • Official Site Inspection Certificate & Compliance Report
+                {company.name} • Official Site Inspection Certificate & Compliance Report
               </span>
               <button
                 type="button"
@@ -859,16 +861,16 @@ export function SiteInspectionPortal({
               {/* Document Header */}
               <div className="border-b-2 border-slate-900 pb-4 mb-4 flex justify-between items-start gap-4">
                 <div className="flex items-start gap-3">
-                  <UnivisionLogo emblemOnly size="md" />
+                  <OrganizationBrand company={company} emblemOnly size="md" />
                   <div>
                     <h1 className="text-lg md:text-xl font-black text-slate-950 tracking-tight leading-tight">
-                      UNIVISION DESIGN AND CONSTRUCTION LTD.
+                      {company.name}
                     </h1>
                     <p className="text-[11px] font-semibold text-slate-600 tracking-wide uppercase">
                       SITE SUPERVISION & STRUCTURAL AUDIT CONSULTANCY DIVISION
                     </p>
                     <p className="text-[10px] text-slate-500 mt-1">
-                      Sukuta-jabang Highway, Sukuta Dalaba • Tel: +220 872104724 • univision0111@gmail.com
+                      {[company.address, company.phone && `Tel: ${company.phone}`, company.email].filter(Boolean).join(' • ')}
                     </p>
                   </div>
                 </div>
@@ -1034,7 +1036,7 @@ export function SiteInspectionPortal({
                   <span className="text-[10px] text-slate-500 font-semibold block uppercase">OFFICIAL CERTIFICATION STAMP</span>
                   <div className="border border-blue-900/40 rounded p-2 text-center bg-blue-50/50 mt-1">
                     <div className="text-[9px] font-black text-blue-950 uppercase tracking-widest">
-                      UNIVISION VERIFIED
+                      VERIFIED
                     </div>
                     <div className="text-[8px] text-blue-800 font-mono">
                       CERT: {project.reportNumber}

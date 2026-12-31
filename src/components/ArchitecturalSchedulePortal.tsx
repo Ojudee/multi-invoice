@@ -16,12 +16,12 @@ import {
   ShieldCheck,
   Check,
 } from 'lucide-react';
-import { UnivisionLogo } from './UnivisionLogo';
-import { ARCHITECTURAL_PACKAGES, DEFAULT_COMPANY } from '../data/constants';
+import { OrganizationBrand } from './OrganizationBrand';
+import { ARCHITECTURAL_PACKAGES } from '../data/constants';
 import { usePackageServices } from '../services/packageServicesStorage';
 import { ServicePackageEditorModal } from './ServicePackageEditorModal';
 import { printInvoiceElement } from '../utils/printHelper';
-import { Invoice } from '../types';
+import { CompanyInfo, Invoice } from '../types';
 import { DepartmentOfficialsCard } from './DepartmentOfficialsCard';
 import { usePortalStorage } from '../services/portalStorage';
 import { PackageCategory } from '../services/packageServicesStorage';
@@ -69,7 +69,7 @@ export const INITIAL_ARCHITECTURAL_PROJECT: ArchitecturalProject = {
   clientPhone: '+220 ',
   siteLocation: 'Site Location, The Gambia',
   grossFloorArea: 250,
-  leadArchitect: 'Arch. Lead Architect (Univision)',
+  leadArchitect: 'Arch. Lead Architect',
   date: new Date().toISOString().split('T')[0],
   revision: 'Rev 0 (Permit Release)',
   sheets: [
@@ -109,6 +109,7 @@ function isArchitecturalProject(value: unknown): value is ArchitecturalProject {
 }
 
 interface ArchitecturalSchedulePortalProps {
+  company: CompanyInfo;
   isStandaloneWindow?: boolean;
   onPopoutWindow?: () => void;
   onGenerateInvoice?: (invoiceData: Partial<Invoice>) => void;
@@ -117,6 +118,7 @@ interface ArchitecturalSchedulePortalProps {
 }
 
 export function ArchitecturalSchedulePortal({
+  company,
   isStandaloneWindow = false,
   onPopoutWindow,
   onGenerateInvoice,
@@ -258,11 +260,11 @@ export function ArchitecturalSchedulePortal({
     if (activeTab !== 'preview') {
       setActiveTab('preview');
       setTimeout(() => {
-        printInvoiceElement('architectural-schedule-printable-sheet', 'Univision Architectural Drawing Package');
+        printInvoiceElement('architectural-schedule-printable-sheet', `${company.name} Architectural Drawing Package`);
       }, 150);
       return;
     }
-    printInvoiceElement('architectural-schedule-printable-sheet', 'Univision Architectural Drawing Package');
+    printInvoiceElement('architectural-schedule-printable-sheet', `${company.name} Architectural Drawing Package`);
   };
 
   return (
@@ -892,7 +894,7 @@ export function ArchitecturalSchedulePortal({
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="text-xs text-slate-400">
-                Univision Design & Construction Ltd • Official Architectural Drawing Package Schedule
+                {company.name} • Official Architectural Drawing Package Schedule
               </span>
               <button
                 type="button"
@@ -911,16 +913,16 @@ export function ArchitecturalSchedulePortal({
               {/* Document Header - Clean, robust layout with NO overshadowing */}
               <div className="border-b-2 border-slate-900 pb-4 mb-4 flex justify-between items-start gap-4">
                 <div className="flex items-start gap-3">
-                  <UnivisionLogo emblemOnly size="md" />
+                  <OrganizationBrand company={company} emblemOnly size="md" />
                   <div>
                     <h1 className="text-lg md:text-xl font-black text-slate-950 tracking-tight leading-tight">
-                      UNIVISION DESIGN AND CONSTRUCTION LTD.
+                      {company.name}
                     </h1>
                     <p className="text-[11px] font-semibold text-slate-600 tracking-wide uppercase">
                       ARCHITECTURAL DESIGN & URBAN PLANNING DIVISION
                     </p>
                     <p className="text-[10px] text-slate-500 mt-1">
-                      Sukuta-jabang Highway, Sukuta Dalaba • Tel: +220 872104724 • univision0111@gmail.com
+                      {[company.address, company.phone && `Tel: ${company.phone}`, company.email].filter(Boolean).join(' • ')}
                     </p>
                   </div>
                 </div>
@@ -1060,7 +1062,7 @@ export function ArchitecturalSchedulePortal({
                     LEAD ARCHITECTURAL CONSULTANT
                   </span>
                   <div className="font-bold text-slate-900">{project.leadArchitect}</div>
-                  <div className="text-[11px] text-slate-500">Univision Design and Construction Ltd.</div>
+                  <div className="text-[11px] text-slate-500">{company.name}</div>
                   <div className="h-8 border-b border-dashed border-slate-400 mt-2"></div>
                   <div className="text-[10px] text-slate-400 mt-0.5">Architectural Seal & Signature</div>
                 </div>
