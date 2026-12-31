@@ -3231,7 +3231,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                 Client & Project Identification
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Matches the Client Information and Project Information boxes on the official Univision invoice.
+                Matches the Client Information and Project Information boxes on the official invoice.
               </p>
             </div>
 
@@ -3423,7 +3423,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                     Advance Commencement Deposit
                   </h4>
                   <p className="text-[11px] text-slate-400">
-                    Univision work commences upon receipt of agreed advance deposit (Standard: 50%).
+                    Work commences upon receipt of agreed advance deposit (Standard: 50%).
                   </p>
                 </div>
                 <div className="font-mono font-bold text-amber-400 text-sm tabular-nums">
@@ -3682,7 +3682,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                     type="text"
                     value={invoice.paymentDetails.accountName}
                     onChange={(e) => updatePaymentDetails('accountName', e.target.value)}
-                    placeholder="UNIVISION DESIGN AND CONSTRUCTION LTD"
+                    placeholder="Company account holder name"
                     className="w-full px-3 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
@@ -3726,7 +3726,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                     type="text"
                     value={invoice.paymentDetails.mobileMoneyNumber || ''}
                     onChange={(e) => updatePaymentDetails('mobileMoneyNumber', e.target.value)}
-                    placeholder="+220 872104724"
+                    placeholder="Mobile money number"
                     className="w-full px-3 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
@@ -3759,7 +3759,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                   onClick={() => onChange({ ...invoice, terms: [...DEFAULT_TERMS] })}
                   className="text-[11px] text-amber-400 hover:underline"
                 >
-                  Reset to Univision Defaults
+                  Reset to Default Terms
                 </button>
               </div>
 

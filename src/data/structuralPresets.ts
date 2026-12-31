@@ -316,7 +316,7 @@ export const INITIAL_STRUCTURAL_PROJECT: StructuralProject = {
 
   engineerApproved: true,
   approvalDate: new Date().toISOString().split('T')[0],
-  licenseStampText: 'STRUCTURAL CONSULTING CERTIFIED | UNIVISION DESIGN & CONSTRUCTION LTD.',
+  licenseStampText: 'STRUCTURAL CONSULTING CERTIFIED | LICENSED ENGINEERING PRACTICE',
   notes: 'All reinforced concrete cast in situ shall be well vibrated. Minimum 28-day cube strength must achieve 25 N/mm². Backfilling around foundation footings shall be compacted in layers not exceeding 150mm.',
   updatedAt: new Date().toISOString(),
 };

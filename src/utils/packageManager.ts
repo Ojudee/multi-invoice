@@ -624,7 +624,7 @@ export function filterInvoiceForPackages(
       bannerTitle = `${packages[selectedKeys[0]].title.split(' ')[0]} & ${packages[selectedKeys[1]].title.split(' ')[0]} SERVICES`;
     }
   } else if (selectedKeys.length > 2) {
-    bannerTitle = 'UNIVISION COMPREHENSIVE DESIGN & ENGINEERING PACKAGES';
+    bannerTitle = 'COMPREHENSIVE DESIGN & ENGINEERING PACKAGES';
   }
 
   // Build floors table for selected packages

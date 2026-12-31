@@ -19,7 +19,7 @@ export async function downloadPixelPerfectPDF(
   options: PDFExportOptions = {}
 ): Promise<boolean> {
   const { onProgress } = options;
-  const filename = options.filename || `${invoice.invoiceNumber}_Univision_Invoice.pdf`;
+  const filename = options.filename || `${invoice.invoiceNumber}_${invoice.company.name || 'Invoice'}_Invoice.pdf`;
 
   // Locate the invoice sheet element
   let targetElement =
@@ -147,7 +147,7 @@ export async function downloadPrintableHTML(invoice: Invoice): Promise<boolean> 
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Univision Invoice - ${invoice.invoiceNumber}</title>
+  <title>${invoice.company.name || 'Invoice'} Invoice - ${invoice.invoiceNumber}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
     html, body { width: 100%; height: 100%; margin: 0; padding: 0; background: #fff; }
@@ -161,7 +161,7 @@ export async function downloadPrintableHTML(invoice: Invoice): Promise<boolean> 
   </style>
 </head>
 <body>
-  <img alt="Univision invoice preview" src="${invoiceImage}">
+  <img alt="${invoice.company.name || 'Invoice'} preview" src="${invoiceImage}">
   <script>
     window.addEventListener('load', function() {
       setTimeout(function() { window.print(); }, 500);
@@ -174,7 +174,7 @@ export async function downloadPrintableHTML(invoice: Invoice): Promise<boolean> 
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${invoice.invoiceNumber}_Univision_Printable.html`;
+    link.download = `${invoice.invoiceNumber}_${invoice.company.name || 'Invoice'}_Printable.html`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

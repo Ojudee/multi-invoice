@@ -21,24 +21,24 @@ import {
   Edit3,
 } from 'lucide-react';
 import { BOQProject, BOQItem, BOQSectionCode } from '../types/boq';
-import { Invoice } from '../types';
+import { CompanyInfo, Invoice } from '../types';
 import { INITIAL_BOQ_PROJECT, BOQ_SECTIONS_META } from '../data/boqPresets';
 import {
   BOQ_TIERED_PRICING,
   BOQ_PACKAGES,
   getBOQPackageFee,
-  DEFAULT_COMPANY,
 } from '../data/constants';
 import { useBOQServices } from '../services/boqServicesStorage';
 import { BOQServicesEditorModal } from './BOQServicesEditorModal';
 import { calculateBOQ, exportBOQToCSV } from '../utils/boqCalculations';
-import { UnivisionLogo } from './UnivisionLogo';
+import { OrganizationBrand } from './OrganizationBrand';
 import { printInvoiceElement } from '../utils/printHelper';
 import { DepartmentOfficialsCard } from './DepartmentOfficialsCard';
 import { usePortalStorage } from '../services/portalStorage';
 import { PackageCategory } from '../services/packageServicesStorage';
 
 interface BOQPortalProps {
+  company: CompanyInfo;
   isStandaloneWindow?: boolean;
   onPopoutWindow?: () => void;
   onGenerateInvoice?: (invoiceData: Partial<Invoice>) => void;
@@ -61,6 +61,7 @@ function isBOQProject(value: unknown): value is BOQProject {
 }
 
 export function BOQPortal({
+  company,
   isStandaloneWindow = false,
   onPopoutWindow,
   onGenerateInvoice,
@@ -250,11 +251,11 @@ export function BOQPortal({
     if (activeTab !== 'print') {
       setActiveTab('print');
       setTimeout(() => {
-        printInvoiceElement('boq-schedule-printable-sheet', 'Univision Bill of Quantities');
+        printInvoiceElement('boq-schedule-printable-sheet', `${company.name} Bill of Quantities`);
       }, 150);
       return;
     }
-    printInvoiceElement('boq-schedule-printable-sheet', 'Univision Bill of Quantities');
+    printInvoiceElement('boq-schedule-printable-sheet', `${company.name} Bill of Quantities`);
   };
 
   return (
@@ -282,7 +283,7 @@ export function BOQPortal({
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                UNIVISION DESIGN & CONSTRUCTION LTD • Material Takeoff, Cost Estimation & Tiered Packages
+                {company.name} • Material Takeoff, Cost Estimation & Tiered Packages
               </p>
             </div>
           </div>
@@ -306,7 +307,7 @@ export function BOQPortal({
 
             {/* Export CSV / Excel */}
             <button
-              onClick={() => exportBOQToCSV(project)}
+              onClick={() => exportBOQToCSV(project, company.name)}
               className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-lg transition cursor-pointer"
               title="Download BOQ in Excel / CSV format"
             >
@@ -590,7 +591,7 @@ export function BOQPortal({
                     BILLS OF QUANTITIES (BOQ) CONSULTANCY TIERS (OFFICIAL FLYER)
                   </h2>
                   <p className="text-xs text-slate-300">
-                    Univision Design and Construction Ltd • Fixed Fee by Gross Floor Area
+                    {company.name} • Fixed Fee by Gross Floor Area
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -886,7 +887,7 @@ export function BOQPortal({
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="text-xs text-slate-400">
-                Univision Design & Construction Ltd • Official Pristine Bill of Quantities Schedule
+                {company.name} • Official Pristine Bill of Quantities Schedule
               </span>
               <button
                 type="button"
@@ -905,16 +906,16 @@ export function BOQPortal({
               {/* Header - Clean, robust layout with NO overshadowing */}
               <div className="border-b-2 border-slate-900 pb-4 mb-4 flex justify-between items-start gap-4">
                 <div className="flex items-start gap-3">
-                  <UnivisionLogo emblemOnly size="md" />
+                  <OrganizationBrand company={company} emblemOnly size="md" />
                   <div>
                     <h1 className="text-lg md:text-xl font-black text-slate-950 tracking-tight leading-tight">
-                      UNIVISION DESIGN AND CONSTRUCTION LTD.
+                      {company.name}
                     </h1>
                     <p className="text-[11px] font-semibold text-slate-600 tracking-wide uppercase">
                       QUANTITY SURVEYING & CONSTRUCTION COST MANAGEMENT
                     </p>
                     <p className="text-[10px] text-slate-500 mt-1">
-                      Sukuta-jabang Highway, Sukuta Dalaba • Tel: +220 872104724 • univision0111@gmail.com
+                      {[company.address, company.phone && `Tel: ${company.phone}`, company.email].filter(Boolean).join(' • ')}
                     </p>
                   </div>
                 </div>

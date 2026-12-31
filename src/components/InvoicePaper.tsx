@@ -23,7 +23,7 @@ import {
   BOQ_PACKAGES,
   SITE_INSPECTION_PACKAGE,
 } from '../data/constants';
-import { UnivisionLogo } from './UnivisionLogo';
+import { OrganizationBrand } from './OrganizationBrand';
 import { calculateInvoice, formatCurrency, formatDateToSlash } from '../utils/calculations';
 import {
   filterInvoiceForPackages,
@@ -105,10 +105,9 @@ export const InvoicePaper: React.FC<InvoicePaperProps> = ({
       <div className="grid grid-cols-12 items-center gap-2 pb-2.5 w-full">
         {/* Brand & Logo (Left, 5 cols) */}
         <div className="col-span-12 sm:col-span-5 shrink-0">
-          <UnivisionLogo
+          <OrganizationBrand
             size="md"
-            brandName={activeInvoice.company.name}
-            brandSubtitle={activeInvoice.company.tagline}
+            company={activeInvoice.company}
           />
         </div>
 
@@ -949,12 +948,11 @@ export const InvoicePaper: React.FC<InvoicePaperProps> = ({
       {/* 9. BOTTOM FOOTER BAR */}
       <div className="bg-[#0b2341] text-white px-3.5 py-1.5 rounded-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1 shadow-xs">
         <div className="flex items-center gap-2">
-          <UnivisionLogo
+          <OrganizationBrand
             size="sm"
             light
             showSubtitle={true}
-            brandName={activeInvoice.company.name}
-            brandSubtitle={activeInvoice.company.tagline}
+            company={activeInvoice.company}
           />
         </div>
         <div className="font-slogan italic text-amber-300 text-xs sm:text-[13px] tracking-wide text-right">

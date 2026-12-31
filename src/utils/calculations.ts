@@ -71,7 +71,7 @@ export function calculateInvoice(invoice?: Invoice | null): InvoiceCalculations 
   const depositRequiredAmount = Math.round((grandTotal * depositPercent) / 100);
 
   // 9. Balance Due
-  // In Univision's fee schedule, Balance Due is the remaining amount payable upon project completion/delivery:
+  // In the fee schedule, Balance Due is the remaining amount payable upon project completion/delivery:
   // Grand Total - Advance Deposit Required. (Advance + Balance Due = 100% of Grand Total).
   // If the invoice is marked 'paid' or payment in full is recorded, balance due is 0.
   const depositPaid = Number(invoice.depositPaidAmount) || 0;

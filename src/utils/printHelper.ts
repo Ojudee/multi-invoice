@@ -6,7 +6,7 @@ import { toPng } from 'html-to-image';
  */
 export async function printInvoiceElement(
   targetElementId: string = 'univision-invoice-preview-sheet',
-  docTitle: string = 'Univision Official Schedule'
+  docTitle: string = 'Official Schedule'
 ): Promise<boolean> {
   const target =
     document.getElementById(targetElementId) ||

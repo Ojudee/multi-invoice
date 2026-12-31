@@ -77,7 +77,7 @@ export function createDefaultInvoiceByType(
         packageType: 'premium',
         packageRate: 100,
         additionalNotes:
-          'Official Univision Architectural Drawings package. Includes full permit set, 3D visualizations, floor layouts, sections, elevations, and municipal submission compliance.',
+          'Official Architectural Drawings package. Includes full permit set, 3D visualizations, floor layouts, sections, elevations, and municipal submission compliance.',
         floors: [
           {
             id: `fl-arc-1`,
@@ -111,7 +111,7 @@ export function createDefaultInvoiceByType(
         packageType: 'premium',
         packageRate: 85,
         additionalNotes:
-          'Official Univision Structural Engineering Package. Includes foundation layout, reinforced concrete column & beam schedules, slab details, Bar Bending Schedule (BBS), and calculation report.',
+          'Official Structural Engineering Package. Includes foundation layout, reinforced concrete column & beam schedules, slab details, Bar Bending Schedule (BBS), and calculation report.',
         floors: [
           {
             id: `fl-str-1`,
@@ -186,7 +186,7 @@ export function createDefaultInvoiceByType(
         packageType: 'custom',
         packageRate: 15000,
         additionalNotes:
-          'Fixed fee professional on-site engineering field inspection and quality compliance verification. Includes physical site inspection, foundation & reinforcement audit, photographic report, and Univision certificate.',
+          'Fixed fee professional on-site engineering field inspection and quality compliance verification. Includes physical site inspection, foundation & reinforcement audit, photographic report, and stamped certificate.',
         floors: [
           {
             id: `fl-ins-1`,
@@ -236,7 +236,7 @@ export function createDefaultInvoiceByType(
         packageType: 'premium',
         packageRate: 100,
         additionalNotes:
-          'Comprehensive multi-discipline design, structural engineering, BOQ cost analysis, and site supervision contract with UNIVISION DESIGN AND CONSTRUCTION LTD.',
+          'Comprehensive multi-discipline design, structural engineering, BOQ cost analysis, and site supervision contract covering the agreed scopes.',
         floors: [
           {
             id: `fl-mp-arc`,

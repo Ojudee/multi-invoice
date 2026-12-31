@@ -34,11 +34,11 @@ import {
   ConcreteGrade,
   SteelGrade,
 } from '../types/structural';
-import { Invoice } from '../types';
+import { CompanyInfo, Invoice } from '../types';
 import { INITIAL_STRUCTURAL_PROJECT, REBAR_UNIT_WEIGHTS } from '../data/structuralPresets';
-import { STRUCTURAL_PACKAGES, DEFAULT_COMPANY } from '../data/constants';
+import { STRUCTURAL_PACKAGES } from '../data/constants';
 import { calculateStructuralProject } from '../utils/structuralCalculations';
-import { UnivisionLogo } from './UnivisionLogo';
+import { OrganizationBrand } from './OrganizationBrand';
 import { usePackageServices } from '../services/packageServicesStorage';
 import { ServicePackageEditorModal } from './ServicePackageEditorModal';
 import { printInvoiceElement } from '../utils/printHelper';
@@ -47,6 +47,7 @@ import { usePortalStorage } from '../services/portalStorage';
 import { PackageCategory } from '../services/packageServicesStorage';
 
 interface StructuralEngineeringPortalProps {
+  company: CompanyInfo;
   isStandaloneWindow?: boolean;
   onPopoutWindow?: () => void;
   onGenerateInvoice?: (invoiceData: Partial<Invoice>) => void;
@@ -70,6 +71,7 @@ function isStructuralProject(value: unknown): value is StructuralProject {
 }
 
 export function StructuralEngineeringPortal({
+  company,
   isStandaloneWindow = false,
   onPopoutWindow,
   onGenerateInvoice,
@@ -246,11 +248,11 @@ export function StructuralEngineeringPortal({
     if (activeTab !== 'sheet') {
       setActiveTab('sheet');
       setTimeout(() => {
-        printInvoiceElement('structural-engineering-printable-sheet', 'Univision Structural Engineering Package');
+        printInvoiceElement('structural-engineering-printable-sheet', `${company.name} Structural Engineering Package`);
       }, 150);
       return;
     }
-    printInvoiceElement('structural-engineering-printable-sheet', 'Univision Structural Engineering Package');
+    printInvoiceElement('structural-engineering-printable-sheet', `${company.name} Structural Engineering Package`);
   };
 
   return (
@@ -278,7 +280,7 @@ export function StructuralEngineeringPortal({
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                UNIVISION DESIGN & CONSTRUCTION LTD • Foundation, RC Frames, Slabs, BBS & Calculations
+                {company.name} • Foundation, RC Frames, Slabs, BBS & Calculations
               </p>
             </div>
           </div>
@@ -400,7 +402,7 @@ export function StructuralEngineeringPortal({
                     02 STRUCTURAL DRAWING PACKAGE DELIVERABLES
                   </h2>
                   <p className="text-xs text-slate-300">
-                    Univision Design and Construction Ltd • Configurable service packages & fee estimator
+                    {company.name} • Configurable service packages & fee estimator
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -1205,7 +1207,7 @@ export function StructuralEngineeringPortal({
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="text-xs text-slate-400">
-                Official Univision Design & Construction Structural Engineering Calculation Sheet
+                Official {company.name} Structural Engineering Calculation Sheet
               </span>
               <button
                 onClick={handlePrint}
@@ -1223,16 +1225,16 @@ export function StructuralEngineeringPortal({
               {/* Document Header */}
               <div className="border-b-2 border-slate-900 pb-4 mb-4 flex justify-between items-start gap-4">
                 <div className="flex items-start gap-3">
-                  <UnivisionLogo emblemOnly size="md" />
+                  <OrganizationBrand company={company} emblemOnly size="md" />
                   <div>
                     <h1 className="text-lg md:text-xl font-black text-slate-950 tracking-tight leading-tight">
-                      UNIVISION DESIGN AND CONSTRUCTION LTD.
+                      {company.name}
                     </h1>
                     <p className="text-[11px] font-semibold text-slate-600 tracking-wide uppercase">
                       STRUCTURAL & CIVIL ENGINEERING CONSULTANCY DIVISION
                     </p>
                     <p className="text-[10px] text-slate-500 mt-1">
-                      Sukuta-jabang Highway, Sukuta Dalaba • Tel: +220 872104724 • univision0111@gmail.com
+                      {[company.address, company.phone && `Tel: ${company.phone}`, company.email].filter(Boolean).join(' • ')}
                     </p>
                   </div>
                 </div>

@@ -110,7 +110,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setPdfStatusMessage('Capturing exact paper preview to PDF...');
 
     const success = await downloadInvoicePDF(invoice, {
-      filename: `${invoice.invoiceNumber}_Univision_Invoice.pdf`,
+      filename: `${invoice.invoiceNumber}_${invoice.company.name || 'Invoice'}_Invoice.pdf`,
       onProgress: (msg) => setPdfStatusMessage(msg),
     });
 
@@ -138,8 +138,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const generateSummaryText = () => {
     return `
 ========================================
-UNIVISION DESIGN AND CONSTRUCTION LTD.
-ARCHITECTURAL SERVICES PACKAGE INVOICE
+${invoice.company.name.toUpperCase()}
+SERVICES PACKAGE INVOICE
 ========================================
 Invoice #: ${invoice.invoiceNumber}
 Date: ${formatDateToSlash(invoice.date)}
@@ -177,9 +177,9 @@ ${invoice.paymentDetails.mobileMoneyNumber ? `Mobile Money: ${invoice.paymentDet
 
 Terms: Work commences upon receipt of agreed advance deposit. All drawings provided in PDF format.
 ========================================
-"Your Dream | Our Design | Built Together"
-Univision Design & Construction Ltd.
-Sukuta-jabang Highway, Sukuta Dalaba | +220 872104724
+${invoice.company.slogan || invoice.company.name}
+${invoice.company.name}
+${[invoice.company.address, invoice.company.phone, invoice.company.email].filter(Boolean).join(' | ')}
     `.trim();
   };
 
@@ -192,7 +192,7 @@ Sukuta-jabang Highway, Sukuta Dalaba | +220 872104724
   // WhatsApp Share Link
   const getWhatsAppUrl = () => {
     const text = encodeURIComponent(
-      `Hello ${invoice.client.name},\nHere is your official Architectural Package Invoice ${invoice.invoiceNumber} from UNIVISION DESIGN AND CONSTRUCTION LTD.\n\nProject: ${invoice.project.projectName || 'Architectural Drawings'}\nTotal Area: ${calculations.totalArea} ${invoice.unit}\nTotal: ${formatCurrency(calculations.grandTotal, invoice.currency)}\nAdvance Deposit (${invoice.depositPercent}%): ${formatCurrency(calculations.depositRequiredAmount, invoice.currency)}\n\nBank: ${invoice.paymentDetails.bankName} (Acc: ${invoice.paymentDetails.accountNumber}, Ref: ${invoice.invoiceNumber})\n\nThank you!`
+      `Hello ${invoice.client.name},\nHere is your official Architectural Package Invoice ${invoice.invoiceNumber} from ${invoice.company.name.toUpperCase()}.\n\nProject: ${invoice.project.projectName || 'Architectural Drawings'}\nTotal Area: ${calculations.totalArea} ${invoice.unit}\nTotal: ${formatCurrency(calculations.grandTotal, invoice.currency)}\nAdvance Deposit (${invoice.depositPercent}%): ${formatCurrency(calculations.depositRequiredAmount, invoice.currency)}\n\nBank: ${invoice.paymentDetails.bankName} (Acc: ${invoice.paymentDetails.accountNumber}, Ref: ${invoice.invoiceNumber})\n\nThank you!`
     );
     const phone = invoice.client.phone.replace(/[^0-9]/g, '');
     return phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
@@ -201,7 +201,7 @@ Sukuta-jabang Highway, Sukuta Dalaba | +220 872104724
   // Mailto link
   const getMailtoUrl = () => {
     const subject = encodeURIComponent(
-      `Univision Architectural Services Invoice: ${invoice.invoiceNumber} - ${invoice.project.projectName || invoice.client.name}`
+      `${invoice.company.name} Services Invoice: ${invoice.invoiceNumber} - ${invoice.project.projectName || invoice.client.name}`
     );
     const body = encodeURIComponent(generateSummaryText());
     return `mailto:${invoice.client.email}?subject=${subject}&body=${body}`;
@@ -212,7 +212,7 @@ Sukuta-jabang Highway, Sukuta Dalaba | +220 872104724
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(invoice, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `${invoice.invoiceNumber}_Univision_Invoice.json`);
+    downloadAnchor.setAttribute('download', `${invoice.invoiceNumber}_${invoice.company.name || 'Invoice'}_Invoice.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();

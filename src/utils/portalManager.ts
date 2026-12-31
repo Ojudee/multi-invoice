@@ -2,7 +2,6 @@ import { Invoice } from '../types';
 import { createDefaultInvoiceByType, INITIAL_INVOICES } from '../data/sampleInvoices';
 import { CompanyInfo } from '../types';
 import { getOrganizationStorageKey, persistOrganizationValue } from './organizationStorage';
-import { DEFAULT_COMPANY } from '../data/constants';
 
 export type PortalKey = 'general' | 'architectural' | 'structural' | 'boq' | 'inspection';
 
@@ -38,22 +37,17 @@ export function createOrganizationInvoice(
 ): Invoice {
   const invoice = createDefaultInvoiceByType(category, sequence);
   invoice.company = { ...company };
-  const isUnivisionCompany = Object.entries(DEFAULT_COMPANY).every(
-    ([key, value]) => company[key as keyof CompanyInfo] === value
-  );
-  if (!isUnivisionCompany) {
-    invoice.additionalNotes = invoice.additionalNotes.replace(/univision/gi, company.name);
-    invoice.paymentDetails = {
-      bankName: '',
-      accountName: company.name,
-      accountNumber: '',
-      reference: invoice.invoiceNumber,
-      swiftCode: '',
-      branch: '',
-      mobileMoneyProvider: '',
-      mobileMoneyNumber: '',
-    };
-  }
+  invoice.additionalNotes = invoice.additionalNotes.replace(/univision/gi, company.name);
+  invoice.paymentDetails = {
+    bankName: '',
+    accountName: company.name,
+    accountNumber: '',
+    reference: invoice.invoiceNumber,
+    swiftCode: '',
+    branch: '',
+    mobileMoneyProvider: '',
+    mobileMoneyNumber: '',
+  };
   return invoice;
 }
 
